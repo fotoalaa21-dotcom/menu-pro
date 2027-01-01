@@ -76,15 +76,18 @@ spec:
             - name: FIREBASE_DATABASE_ID
               value: "ai-studio-30776438-8471-42a7-9bad-50d61465027f"
             - name: APP_URL
-              value: "<PRODUCTION_HTTPS_ORIGIN>"
+              value: "https://menu.alaareklam.com"
+            - name: MAIN_SITE_URL
+              value: "https://alaareklam.com"
             - name: GOOGLE_CLOUD_MONITORING_ENABLED
               value: "false"
             - name: CLOUD_RUN_SERVICE_NAME
               value: "menu-pro"
-            - name: CLOUD_RUN_REGION
+            - name: GOOGLE_CLOUD_REGION
               value: "europe-west2"
-            # Required secrets — set via Cloud Run Environment Variables (UI or ignored cloudrun.env.yaml),
-            # NEVER hardcoded in this template:
+            # Required integration secrets:
+            #   ALAA_SYNC_API_KEY
+            #   ALAA_SUBSITE_RESTAURANT_ID
             #   PRINTSHOP_WEBHOOK_SECRET
             #   ALAA_SAAS_API_SECRET
             #   GEMINI_API_KEY

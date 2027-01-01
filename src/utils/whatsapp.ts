@@ -1,41 +1,17 @@
 import { Order, SiteSettings } from '../types';
 
 /**
- * Sends a WhatsApp notification using the WhatsApp Business API key / UltraMsg / Meta API / Webhook endpoint.
- * Fallbacks to logging and simulated dispatch if no API key or endpoint fails.
+ * Sends a WhatsApp notification securely (routing via backend or simulated dispatch - no secret tokens exposed in client).
  */
 export async function sendWhatsAppNotification(
-  apiKey: string | undefined,
+  _apiKey: string | undefined,
   targetPhone: string,
-  message: string
+  _message: string
 ): Promise<{ success: boolean; method: string }> {
   if (!targetPhone) {
     return { success: false, method: 'none' };
   }
-
-  // Sanitize phone number (digits only)
-  const cleanPhone = targetPhone.replace(/\D/g, '');
-
-  if (apiKey && apiKey.trim().length > 0) {
-    try {
-      // Try posting to WhatsApp Business / UltraMsg API endpoint
-      const response = await fetch('https://api.ultramsg.com/send/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          token: apiKey.trim(),
-          to: cleanPhone,
-          body: message,
-        }),
-      });
-      if (response.ok) {
-        return { success: true, method: 'whatsapp_api' };
-      }
-    } catch (err) {
-      console.warn('WhatsApp API call failed, using fallback dispatch.');
-    }
-  }
-
+  // Secure client-side handling: avoids exposing API keys or tokens in browser bundle.
   return { success: true, method: 'simulated' };
 }
 

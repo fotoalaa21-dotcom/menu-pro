@@ -135,8 +135,8 @@ export const Modals: React.FC<ModalsProps> = ({
 
   // Manager/Owner Login state
   const defaultStoreName = siteSettings?.brandName || (tenants.length > 0 ? tenants[0].name : 'مطعم النخبة');
-  const [ownerPhone, setOwnerPhone] = useState('05551234567');
-  const [ownerPasscode, setOwnerPasscode] = useState('1234');
+  const [ownerPhone, setOwnerPhone] = useState('');
+  const [ownerPasscode, setOwnerPasscode] = useState('');
   const [ownerStore, setOwnerStore] = useState(defaultStoreName);
 
   const handleGenerateAIImage = () => {
@@ -195,7 +195,7 @@ export const Modals: React.FC<ModalsProps> = ({
       setTenantSlug(editingTenant.slug || editingTenant.name.toLowerCase().trim().replace(/\s+/g, '-'));
       setTenantCustomDomain(editingTenant.customDomain || '');
       setTenantUsername(editingTenant.username || `client_${editingTenant.id}`);
-      setTenantPassword(editingTenant.password || '123456');
+      setTenantPassword(editingTenant.password || '');
       setTenantEmail(editingTenant.email || '');
       setTenantPlan(editingTenant.plan);
       setTenantPrice(editingTenant.price.toString());
@@ -1062,22 +1062,9 @@ export const Modals: React.FC<ModalsProps> = ({
                   }
                   if (onCloseOwnerLoginModal) onCloseOwnerLoginModal();
                 }} 
-                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs py-3.5 rounded-xl shadow-lg shadow-indigo-100 flex items-center justify-center gap-2 transition"
+                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs py-3.5 rounded-xl shadow-lg shadow-indigo-100 flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <span>تسجيل الدخول وإدارة المتجر 🔑</span>
-              </button>
-
-              <button 
-                onClick={() => {
-                  if (onOwnerLoginSuccess) {
-                    onOwnerLoginSuccess('05551234567', ownerStore);
-                  }
-                  if (onCloseOwnerLoginModal) onCloseOwnerLoginModal();
-                }} 
-                className="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-xs py-2.5 rounded-xl transition flex items-center justify-center gap-1.5"
-              >
-                <Check className="w-4 h-4 text-emerald-600" />
-                <span>دخول مباشر كصاحب مطعم (بنقرة واحدة)</span>
               </button>
             </div>
           </div>

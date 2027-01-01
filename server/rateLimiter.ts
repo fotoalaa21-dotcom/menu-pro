@@ -13,11 +13,17 @@ export interface RateLimitResult {
 }
 
 export function getClientIp(req: express.Request): string {
+  if (req.ip) {
+    return req.ip.toString().slice(0, 64);
+  }
   const fwd = req.headers["x-forwarded-for"];
   if (typeof fwd === "string" && fwd.trim()) {
-    return fwd.split(",")[0].trim().slice(0, 64);
+    const parts = fwd.split(",").map(p => p.trim()).filter(Boolean);
+    if (parts.length > 0) {
+      return parts[parts.length - 1].slice(0, 64);
+    }
   }
-  return (req.ip || req.socket?.remoteAddress || "unknown").toString().slice(0, 64);
+  return (req.socket?.remoteAddress || "unknown").toString().slice(0, 64);
 }
 
 export class FixedWindowRateLimiter {

@@ -77,7 +77,7 @@ export function getAppBaseUrl(): string {
   if (typeof window !== 'undefined' && window.location && window.location.host) {
     return `${window.location.protocol}//${window.location.host}`;
   }
-  return 'https://menupro.app';
+  return 'https://menu.alaareklam.com';
 }
 
 /**

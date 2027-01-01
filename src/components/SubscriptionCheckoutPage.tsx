@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { soundEngine } from '../lib/soundEffects';
 import { processAndUploadImage } from '../utils/imageUpload';
+import { authorizedFetch } from '../lib/firebase';
 
 interface SubscriptionCheckoutPageProps {
   plans: SubscriptionPlan[];
@@ -121,7 +122,7 @@ export const SubscriptionCheckoutPage: React.FC<SubscriptionCheckoutPageProps> =
     }
   };
 
-  const handleSubmitSubscription = (e: React.FormEvent) => {
+  const handleSubmitSubscription = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!subscriberInfo.fullName.trim()) {
@@ -132,17 +133,6 @@ export const SubscriptionCheckoutPage: React.FC<SubscriptionCheckoutPageProps> =
       showNotification('يرجى إدخال بريد إلكتروني صالح');
       return;
     }
-    if (paymentMethod === 'card') {
-      if (cardNumber.replace(/\s/g, '').length < 15) {
-        showNotification('يرجى إدخال رقم بطاقة صحيح مكون من 16 رقماً');
-        return;
-      }
-      if (cardCvc.length < 3) {
-        showNotification('يرجى إدخال رمز CVC المكون من 3 أرقام');
-        return;
-      }
-    }
-
     if (paymentMethod === 'bank' && !receiptImage) {
       showNotification('يرجى رفع صورة إيصال التحويل البنكي قبل تأكيد الطلب');
       return;
@@ -151,7 +141,24 @@ export const SubscriptionCheckoutPage: React.FC<SubscriptionCheckoutPageProps> =
     setIsProcessing(true);
     try { soundEngine.playRobotChirp(800, 0.1); } catch { /* silent */ }
 
-    setTimeout(() => {
+    try {
+      const res = await authorizedFetch('/api/v1/saas/renew-subscription-proxy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          plan: selectedPlan.name,
+          planType: selectedPlan.id,
+          billingCycle,
+          amount: finalTotal,
+          amountTL: finalTotal,
+          restaurantName: subscriberInfo.restaurantName,
+          customerEmail: subscriberInfo.email,
+          paymentReference: receiptImage || 'online_checkout',
+          paymentConfirmed: false,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
       setIsProcessing(false);
       setIsSuccess(true);
       const invNumber = `INV-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -161,20 +168,18 @@ export const SubscriptionCheckoutPage: React.FC<SubscriptionCheckoutPageProps> =
         total: finalTotal,
         invoiceNumber: invNumber,
         paymentMethod,
-        isPendingBank: paymentMethod === 'bank',
+        isPendingBank: true,
         receiptImage,
         date: new Date().toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: 'long', day: 'numeric' })
       });
 
       try { soundEngine.playCashRegisterSound(); } catch { /* silent */ }
       onCompleteSubscription(selectedPlan.id, billingCycle, subscriberInfo);
-
-      if (paymentMethod === 'bank') {
-        showNotification('تم رفع إيصال التحويل بنجاح! طلبك بانتظار تأكيد الإدارة');
-      } else {
-        showNotification(`تم تفعيل اشتراك ${selectedPlan.name} لمطعم ${subscriberInfo.restaurantName} بنجاح`);
-      }
-    }, 1200);
+      showNotification('تم إرسال طلب الاشتراك بنجاح وهو بانتظار موافقة الإدارة (Pending).');
+    } catch (err: any) {
+      setIsProcessing(false);
+      showNotification(err?.message || 'تعذر إرسال طلب الاشتراك للسيرفر.');
+    }
   };
 
   if (isSuccess && confirmedDetails) {
