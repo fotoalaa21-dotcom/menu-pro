@@ -1,0 +1,543 @@
+{
+  "entities": {
+    "merchant_configs": {
+      "title": "Merchant Configurations",
+      "description": "Stores digital menu and merchant AI generated hubs",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "slug": { "type": "string", "maxLength": 128 },
+        "businessName": { "type": "string", "maxLength": 160 },
+        "businessType": { "type": "string", "maxLength": 80 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "coverImgUrl": { "type": "string", "maxLength": 500 },
+        "bio": { "type": "string", "maxLength": 1000 },
+        "tagline": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "whatsappNumber": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 300 },
+        "currency": { "type": "string", "maxLength": 16 },
+        "active": { "type": "boolean" },
+        "subscriptionStatus": { "type": "string", "maxLength": 40 },
+        "expiryDate": { "type": "string", "maxLength": 40 },
+        "imagesFolder": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["slug", "businessName"]
+    },
+    "site_settings": {
+      "title": "Site Settings",
+      "description": "Public restaurant storefront branding and non-secret configuration",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "slug": { "type": "string", "maxLength": 128 },
+        "brandName": { "type": "string", "maxLength": 160 },
+        "brandSubtitle": { "type": "string", "maxLength": 240 },
+        "currency": { "type": "string", "maxLength": 16 },
+        "themeColor": { "type": "string", "maxLength": 32 },
+        "address": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["brandName"]
+    },
+    "users": {
+      "title": "User Profiles",
+      "description": "Private user account profiles isolated by UID",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 }
+      }
+    },
+    "user_uploads": {
+      "title": "User Uploads",
+      "description": "Private per-user uploaded asset metadata isolated by UID",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "url": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      }
+    },
+    "master_assets": {
+      "title": "Master Assets",
+      "description": "Super Admin private platform assets",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 }
+      }
+    },
+    "customer_reviews": {
+      "title": "Customer Reviews",
+      "description": "Customer feedback, ratings, and testimonials",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 1000 },
+        "date": { "type": "string", "maxLength": 60 },
+        "approved": { "type": "boolean" },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "photoUrl": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["customerName", "rating", "comment"]
+    },
+    "menu_items": {
+      "title": "Menu Items",
+      "description": "Digital QR Menu items",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "restaurantId": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "price": { "type": "number" },
+        "category": { "type": "string", "maxLength": 120 },
+        "image": { "type": "string", "maxLength": 500 },
+        "imgUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "maxLength": 40 },
+        "isAvailable": { "type": "boolean" }
+      },
+      "required": ["name", "price", "category", "restaurantId"]
+    },
+    "categories": {
+      "title": "Menu Categories",
+      "description": "Digital menu item categories",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "restaurantId": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 120 },
+        "hidden": { "type": "boolean" },
+        "order": { "type": "number" }
+      },
+      "required": ["id", "name", "restaurantId"]
+    },
+    "addons": {
+      "title": "Menu Add-ons",
+      "description": "Extra modifiers and add-ons managed by restaurant owner or Super Admin",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "restaurantId": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 120 },
+        "price": { "type": "number" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "name", "restaurantId"]
+    },
+    "master_catalog": {
+      "title": "Master Catalog",
+      "description": "Shared template dish catalog managed by Super Admin",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 120 },
+        "price": { "type": "number" }
+      },
+      "required": ["id", "name"]
+    },
+    "orders": {
+      "title": "Orders",
+      "description": "Customer live orders and POS transactions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "restaurantId": { "type": "string", "maxLength": 64 },
+        "total": { "type": "number" },
+        "totalAmountTL": { "type": "number" },
+        "status": { "type": "string", "maxLength": 40 },
+        "items": { "type": "array" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "customerAddress": { "type": "string", "maxLength": 300 },
+        "table": { "type": "string", "maxLength": 60 },
+        "type": { "type": "string", "maxLength": 40 },
+        "time": { "type": "string", "maxLength": 60 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "paymentMethod": { "type": "string", "maxLength": 80 },
+        "paymentCategory": { "type": "string", "maxLength": 40 },
+        "transactionReferenceId": { "type": "string", "maxLength": 128 },
+        "posTerminalDetails": { "type": "object" },
+        "assignedDriver": { "type": "string", "maxLength": 120 },
+        "driverAssignedAt": { "type": "string", "maxLength": 64 },
+        "deliveredAt": { "type": "string", "maxLength": 64 },
+        "deliveredByDriverName": { "type": "string", "maxLength": 120 },
+        "paymentCollectedByDriver": { "type": "boolean" },
+        "driverCollectionNotes": { "type": "string", "maxLength": 300 },
+        "cashierHandoverConfirmed": { "type": "boolean" },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "statusVersion": { "type": "number" },
+        "orderNumber": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["total", "status", "items"]
+    },
+    "waiter_calls": {
+      "title": "Waiter Calls",
+      "description": "Real-time table calls and service alerts for waiters",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "restaurantId": { "type": "string", "maxLength": 64 },
+        "table": { "type": "string", "maxLength": 60 },
+        "time": { "type": "string", "maxLength": 60 },
+        "reason": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["table", "time"]
+    },
+    "tenants": {
+      "title": "SaaS Tenants",
+      "description": "Admin-only SaaS tenant registry without plaintext credentials",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "slug": { "type": "string", "maxLength": 128 },
+        "plan": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "name"]
+    },
+    "bookings": {
+      "title": "Bookings",
+      "description": "Table and appointment bookings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "restaurantId": { "type": "string", "maxLength": 64 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "date": { "type": "string", "maxLength": 40 },
+        "time": { "type": "string", "maxLength": 40 },
+        "guestCount": { "type": "number" },
+        "status": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 400 }
+      },
+      "required": ["customerName", "customerPhone", "date", "time"]
+    },
+    "service_requests": {
+      "title": "Service Requests",
+      "description": "Inbound customer support or onboarding requests",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "serviceType": { "type": "string", "maxLength": 80 }
+      }
+    },
+    "system_notifications": {
+      "title": "System Notifications",
+      "description": "Admin-managed system notifications and activation alerts",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "type": { "type": "string", "maxLength": 60 },
+        "tenantId": { "type": "number" },
+        "read": { "type": "boolean" },
+        "timestamp": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "title", "message", "type"]
+    },
+    "drivers": {
+      "title": "Delivery Drivers",
+      "description": "Registered delivery staff records",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "name"]
+    },
+    "staff_users": {
+      "title": "Staff Users",
+      "description": "Tenant staff member profiles, roles, and scrypt password hashes",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "restaurantId": { "type": "string", "maxLength": 64 },
+        "tenantSlug": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 80 },
+        "passwordHash": { "type": "string", "maxLength": 256 },
+        "name": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "maxLength": 40 },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "name", "role", "restaurantId"]
+    },
+    "pos_terminals": {
+      "title": "Electronic Payment Terminals",
+      "description": "Manager LAN / IP POS terminal devices and auto-push configuration",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "restaurantSlug": { "type": "string", "maxLength": 128 },
+        "restaurantName": { "type": "string", "maxLength": 160 },
+        "config": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["restaurantSlug", "config"]
+    },
+    "subscription_webhooks": {
+      "title": "Subscription Webhook Logs",
+      "description": "Admin audit trail for external print shop payment webhooks",
+      "type": "object",
+      "properties": {
+        "event": { "type": "string", "maxLength": 80 },
+        "restaurantId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "maxLength": 40 },
+        "receivedAt": { "type": "string", "maxLength": 64 }
+      }
+    },
+    "ai_telephony_logs": {
+      "title": "AI Telephony Logs",
+      "description": "Admin logs for automated voice phone orders",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "callerPhone": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      }
+    },
+    "restaurants": {
+      "title": "Restaurants",
+      "description": "Restaurant profiles, configurations, subscription state, and print shop links",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "restaurantId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "slug": { "type": "string", "maxLength": 128 },
+        "brandName": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 300 },
+        "isSubscriptionActive": { "type": "boolean" },
+        "subscriptionPlan": { "type": "string", "enum": ["trial", "monthly", "yearly"] },
+        "subscriptionEndDate": { "type": "string", "maxLength": 40 },
+        "subscriptionStatus": { "type": "string", "maxLength": 40 },
+        "plan": { "type": "string", "maxLength": 120 },
+        "expiryDate": { "type": "string", "maxLength": 40 },
+        "printShopPaymentUrl": { "type": "string", "maxLength": 500 },
+        "storagePath": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["restaurantId", "isSubscriptionActive"]
+    },
+    "menus": {
+      "title": "Food Menus & Dishes",
+      "description": "Digital food items and categories assigned per restaurant",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "restaurantId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "price": { "type": "number" },
+        "category": { "type": "string", "maxLength": 120 },
+        "desc": { "type": "string", "maxLength": 1000 },
+        "image": { "type": "string", "maxLength": 500 },
+        "isAvailable": { "type": "boolean" },
+        "storagePath": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["name", "price", "category"]
+    },
+    "webauthn_credentials": {
+      "title": "WebAuthn Passkey Credentials",
+      "description": "Server-only public key credentials for WebAuthn / Passkey sign-in",
+      "type": "object",
+      "properties": {
+        "credentialId": { "type": "string", "maxLength": 512 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "publicKey": { "type": "string", "maxLength": 4096 },
+        "counter": { "type": "number" },
+        "deviceName": { "type": "string", "maxLength": 80 },
+        "rpID": { "type": "string", "maxLength": 200 },
+        "origin": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "lastUsedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["credentialId", "uid", "publicKey", "counter", "rpID", "origin"]
+    },
+    "webauthn_challenges": {
+      "title": "WebAuthn Single-Use Challenges",
+      "description": "Short-lived server-only WebAuthn registration and authentication challenges",
+      "type": "object",
+      "properties": {
+        "challenge": { "type": "string", "maxLength": 256 },
+        "type": { "type": "string", "maxLength": 24 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "rpID": { "type": "string", "maxLength": 200 },
+        "origin": { "type": "string", "maxLength": 240 },
+        "expiresAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["challenge", "type", "rpID", "origin", "expiresAtMs"]
+    },
+    "test": {
+      "title": "Connection Check",
+      "description": "Read-only connection handshake probe",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "maxLength": 40 }
+      }
+    }
+  },
+  "firestore": {
+    "/restaurants/{restaurantId}": {
+      "schema": "restaurants",
+      "description": "Central restaurant metadata and subscription status"
+    },
+    "/menus/{menuId}": {
+      "schema": "menus",
+      "description": "Individual food menu items and categories"
+    },
+    "/merchant_configs/{merchantId}": {
+      "schema": "merchant_configs",
+      "description": "Merchant digital menu hub configuration"
+    },
+    "/site_settings/{docId}": {
+      "schema": "site_settings",
+      "description": "Storefront public settings"
+    },
+    "/users/{userId}": {
+      "schema": "users",
+      "description": "User profiles isolated by UID"
+    },
+    "/user_uploads/{userId}": {
+      "schema": "user_uploads",
+      "description": "User uploaded asset metadata isolated by UID"
+    },
+    "/master_assets/{assetId}": {
+      "schema": "master_assets",
+      "description": "Super Admin private platform assets"
+    },
+    "/menu_items/{itemId}": {
+      "schema": "menu_items",
+      "description": "Digital QR menu items"
+    },
+    "/categories/{categoryId}": {
+      "schema": "categories",
+      "description": "Menu categories"
+    },
+    "/addons/{addonId}": {
+      "schema": "addons",
+      "description": "Menu add-ons"
+    },
+    "/master_catalog/{docId}": {
+      "schema": "master_catalog",
+      "description": "Template dish catalog"
+    },
+    "/orders/{orderId}": {
+      "schema": "orders",
+      "description": "Customer orders and POS transactions"
+    },
+    "/waiter_calls/{callId}": {
+      "schema": "waiter_calls",
+      "description": "Table service calls"
+    },
+    "/bookings/{bookingId}": {
+      "schema": "bookings",
+      "description": "Table bookings"
+    },
+    "/service_requests/{reqId}": {
+      "schema": "service_requests",
+      "description": "Service and onboarding requests"
+    },
+    "/customer_reviews/{reviewId}": {
+      "schema": "customer_reviews",
+      "description": "Customer reviews awaiting or passing moderation"
+    },
+    "/reviews/{reviewId}": {
+      "schema": "customer_reviews",
+      "description": "Legacy customer reviews collection"
+    },
+    "/system_notifications/{notifId}": {
+      "schema": "system_notifications",
+      "description": "Admin-managed system alerts"
+    },
+    "/tenants/{tenantId}": {
+      "schema": "tenants",
+      "description": "SaaS tenant registry (Super Admin only)"
+    },
+    "/drivers/{driverId}": {
+      "schema": "drivers",
+      "description": "Delivery drivers"
+    },
+    "/staff_users/{staffId}": {
+      "schema": "staff_users",
+      "description": "Tenant staff records"
+    },
+    "/pos_terminals/{terminalId}": {
+      "schema": "pos_terminals",
+      "description": "Hardware POS terminal configurations"
+    },
+    "/subscription_webhooks/{webhookId}": {
+      "schema": "subscription_webhooks",
+      "description": "Webhook audit logs"
+    },
+    "/ai_telephony_logs/{logId}": {
+      "schema": "ai_telephony_logs",
+      "description": "Automated voice order logs"
+    },
+    "/webauthn_credentials/{credentialId}": {
+      "schema": "webauthn_credentials",
+      "description": "Server-only WebAuthn public keys (client access denied)"
+    },
+    "/webauthn_challenges/{challengeId}": {
+      "schema": "webauthn_challenges",
+      "description": "Server-only single-use WebAuthn challenges (client access denied)"
+    },
+    "/test/{testId}": {
+      "schema": "test",
+      "description": "Read-only connection check"
+    },
+    "/idempotency_keys/{keyId}": {
+      "schema": "test",
+      "description": "Server-only idempotency deduplication records (client access denied)"
+    },
+    "/order_counters/{counterId}": {
+      "schema": "test",
+      "description": "Server-only sequential per-tenant order counters (client access denied)"
+    },
+    "/system_backups/{backupId}": {
+      "schema": "test",
+      "description": "Server-only real backup metadata records (client access denied)"
+    },
+    "/coupons/{couponId}": {
+      "schema": "test",
+      "description": "Server-only discount coupon registry with atomic usage limits (client access denied)"
+    }
+  }
+}

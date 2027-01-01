@@ -1,0 +1,6 @@
+{
+  "name": "Menu Pro",
+  "description": "منصة Menu Pro لحلول المنيو الرقمي الذكي بالباركود (QR Menu) وإدارة الطلبات والمطاعم",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

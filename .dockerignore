@@ -1,0 +1,16 @@
+node_modules
+.git
+.env
+.env.*
+!.env.example
+*.env.yaml
+cloudrun.env*.yaml
+*.secret*
+.aistudio
+tests
+docs
+scripts
+*.md
+*.log
+dist
+coverage

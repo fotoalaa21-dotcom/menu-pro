@@ -1,0 +1,96 @@
+# Declarative Cloud Run template for Menu Pro (DO NOT auto-deploy).
+# Replace <...> placeholders before applying manually.
+#
+# NO-BILLING / SECRET-MANAGER-FREE MODE (Default here):
+# - server.ts reads PRINTSHOP_WEBHOOK_SECRET, ALAA_SAAS_API_SECRET, and GEMINI_API_KEY
+#   directly from process.env, so Cloud Run Environment Variables work identically
+#   to Secret Manager without enabling secretmanager.googleapis.com.
+# - NEVER put real secret values inside this file or commit them to Git.
+# - Pass secrets at deploy time via Cloud Run Console -> "Variables & Secrets"
+#   OR via an untracked local file:
+#     gcloud run services replace cloudrun.service.yaml --region=europe-west2
+#     gcloud run services update menu-pro --region=europe-west2 --project=alaa-reklam \
+#       --env-vars-file=cloudrun.env.yaml
+#   (cloudrun.env.yaml is excluded in .gitignore and .dockerignore).
+#
+# CRITICAL SECURITY & NAMING RULES:
+# - Dedicated production service account: menu-pro-prod-sa
+# - NEVER reuse the shared AI Studio preview service account for production.
+# - Grant ONLY least-privilege roles to menu-pro-prod-sa:
+#     roles/datastore.user
+#     roles/firebaseauth.admin
+#     roles/iam.serviceAccountTokenCreator  -> required for createCustomToken (SSO & WebAuthn)
+#     (optional) roles/secretmanager.secretAccessor -> ONLY if you later enable Secret Manager
+#     (optional) roles/monitoring.viewer            -> ONLY if GOOGLE_CLOUD_MONITORING_ENABLED=true
+#   NEVER grant roles/owner or roles/editor, and NEVER create JSON keys.
+
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: menu-pro
+  labels:
+    app.kubernetes.io/name: menu-pro
+    cloud.googleapis.com/location: europe-west2
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        # Balanced Auto Scaling defaults (adjust only after real load testing)
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "10"
+        run.googleapis.com/cpu-throttling: "true"
+        run.googleapis.com/startup-cpu-boost: "true"
+    spec:
+      serviceAccountName: menu-pro-prod-sa@alaa-reklam.iam.gserviceaccount.com
+      containerConcurrency: 80
+      timeoutSeconds: 60
+      containers:
+        - image: <REGION>-docker.pkg.dev/alaa-reklam/<REPO>/menu-pro:<TAG>
+          ports:
+            - containerPort: 8080
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          startupProbe:
+            httpGet:
+              path: /api/readyz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /api/healthz
+              port: 8080
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          env:
+            - name: NODE_ENV
+              value: "production"
+            - name: FIREBASE_PROJECT_ID
+              value: "alaa-reklam"
+            - name: FIREBASE_DATABASE_ID
+              value: "ai-studio-30776438-8471-42a7-9bad-50d61465027f"
+            - name: APP_URL
+              value: "<PRODUCTION_HTTPS_ORIGIN>"
+            - name: GOOGLE_CLOUD_MONITORING_ENABLED
+              value: "false"
+            - name: CLOUD_RUN_SERVICE_NAME
+              value: "menu-pro"
+            - name: CLOUD_RUN_REGION
+              value: "europe-west2"
+            # Required secrets — set via Cloud Run Environment Variables (UI or ignored cloudrun.env.yaml),
+            # NEVER hardcoded in this template:
+            #   PRINTSHOP_WEBHOOK_SECRET
+            #   ALAA_SAAS_API_SECRET
+            #   GEMINI_API_KEY
+            #
+            # Optional future upgrade if Billing & Secret Manager are enabled later:
+            #   PRINTSHOP_WEBHOOK_SECRET -> secretKeyRef: menu-pro-printshop-webhook-secret:latest
+            #   ALAA_SAAS_API_SECRET     -> secretKeyRef: menu-pro-saas-api-secret:latest
+            #   GEMINI_API_KEY           -> secretKeyRef: menu-pro-gemini-api-key:latest
+

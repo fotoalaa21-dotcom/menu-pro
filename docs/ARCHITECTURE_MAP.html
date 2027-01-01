@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>خريطة معمارية Menu Pro</title>
+  <style>
+    :root {
+      --canvas: #f2f2f7;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --primary: #5A2D82;
+      --primary-dark: #4A226D;
+      --primary-soft: rgba(90, 45, 130, 0.08);
+      --indigo: #4F46E5;
+      --indigo-soft: rgba(79, 70, 229, 0.09);
+      --amber: #D97706;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --emerald: #059669;
+      --emerald-soft: rgba(5, 150, 105, 0.10);
+      --rose: #be123c;
+      --rose-soft: rgba(190, 18, 60, 0.08);
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+    }
+
+    html[data-theme="dark"] {
+      --canvas: #0b1120;
+      --surface: #111827;
+      --surface-muted: #1e293b;
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --primary: #a78bfa;
+      --primary-dark: #8b5cf6;
+      --primary-soft: rgba(167, 139, 250, 0.14);
+      --indigo: #818cf8;
+      --indigo-soft: rgba(129, 140, 248, 0.16);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.15);
+      --emerald: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.15);
+      --rose: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.15);
+      --shadow: none;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: 'Cairo', 'Tajawal', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      background: var(--primary);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 11px;
+      padding: 8px 13px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    button:hover {
+      background: var(--surface-muted);
+    }
+
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    button.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    html[data-theme="dark"] button.active {
+      color: #0b1120;
+    }
+
+    .controls {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .control-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .group-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-inline-end: 4px;
+    }
+
+    .search-input {
+      min-width: 240px;
+      flex: 1 1 240px;
+      max-width: 340px;
+      padding: 8px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--ink);
+    }
+
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-value {
+      font-size: 20px;
+      font-weight: 800;
+      font-family: 'IBM Plex Mono', ui-monospace, monospace;
+      color: var(--primary);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .flow-banner {
+      display: none;
+      background: var(--indigo-soft);
+      border: 1px solid var(--indigo);
+      color: var(--ink);
+      border-radius: var(--radius-md);
+      padding: 11px 14px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      font-weight: 600;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .flow-banner.visible {
+      display: flex;
+    }
+
+    .layout-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .layout-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .inspector {
+        position: static !important;
+      }
+    }
+
+    .layers {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .layer-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .layer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .layer-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .layer-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .layer-subtitle {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .nodes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .node-card {
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+      text-align: start;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.15s, background 0.15s, opacity 0.15s, transform 0.12s;
+    }
+
+    .node-card:hover {
+      border-color: var(--primary);
+      background: var(--surface);
+    }
+
+    .node-card.selected {
+      border: 2px solid var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .node-card.flow-active {
+      border: 2px solid var(--indigo);
+      background: var(--indigo-soft);
+    }
+
+    .node-card.dimmed {
+      opacity: 0.28;
+    }
+
+    .node-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .node-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .step-chip {
+      font-family: 'IBM Plex Mono', ui-monospace, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: var(--indigo);
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .node-desc {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .node-path {
+      font-family: 'IBM Plex Mono', ui-monospace, monospace;
+      font-size: 10.5px;
+      color: var(--primary);
+      direction: ltr;
+      text-align: left;
+      word-break: break-all;
+      margin-top: 2px;
+    }
+
+    .flow-arrow-row {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      margin: -4px 0;
+      user-select: none;
+    }
+
+    .inspector {
+      position: sticky;
+      top: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .inspector h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 800;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .detail-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+
+    .detail-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .detail-tag {
+      display: inline-block;
+      width: fit-content;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .detail-path {
+      font-family: 'IBM Plex Mono', ui-monospace, monospace;
+      font-size: 11px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      direction: ltr;
+      text-align: left;
+      word-break: break-all;
+    }
+
+    .conn-list {
+      margin: 0;
+      padding-inline-start: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .empty-inspector {
+      font-size: 12.5px;
+      color: var(--muted);
+      background: var(--surface-muted);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .legend {
+      margin-top: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    @media print {
+      .header-actions, .controls { display: none !important; }
+      .layout-grid { grid-template-columns: 1fr; }
+      body { background: #ffffff; }
+      .layer-section, header, .stat-card, .inspector { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1><span class="brand-dot" aria-hidden="true"></span> خريطة معمارية مشروع Menu Pro</h1>
+        <p>خريطة مرجعية تفاعلية مبنية من ملفات المشروع الفعلية: الواجهات، مسارات السيرفر، ومجموعات قاعدة البيانات.</p>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="themeToggle">الوضع الداكن</button>
+        <button type="button" id="printBtn">طباعة / حفظ PDF</button>
+      </div>
+    </header>
+
+    <div class="stats-bar" id="statsBar"></div>
+
+    <div class="controls">
+      <div class="control-row">
+        <div class="btn-group" id="layerFilters">
+          <span class="group-label">الطبقة:</span>
+        </div>
+        <input
+          type="search"
+          id="searchInput"
+          class="search-input"
+          placeholder="ابحث عن شاشة، مسار API، أو مجموعة بيانات..."
+          aria-label="بحث في خريطة المشروع"
+        />
+      </div>
+      <div class="control-row">
+        <div class="btn-group" id="flowButtons">
+          <span class="group-label">تتبّع مسار:</span>
+        </div>
+        <button type="button" id="resetBtn">إظهار الكل</button>
+      </div>
+    </div>
+
+    <div class="flow-banner" id="flowBanner">
+      <span id="flowBannerText"></span>
+      <button type="button" id="clearFlowBtn">إلغاء المسار</button>
+    </div>
+
+    <div class="layout-grid">
+      <main class="layers" id="layersContainer"></main>
+
+      <aside class="inspector" aria-live="polite">
+        <h2>تفاصيل العنصر</h2>
+        <div id="inspectorBody">
+          <div class="empty-inspector">
+            اضغط على أي مربع في الخريطة لعرض دوره ومساره الفعلي داخل المشروع والأجزاء المرتبطة به.
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="legend">
+      <span>المصدر: فحص مباشر لملفات <bdi dir="ltr">src/components/*View.tsx</bdi> و<bdi dir="ltr">server.ts</bdi> و<bdi dir="ltr">firestore.rules</bdi>.</span>
+      <span>صفحة مرجعية مستقلة — لا تؤثر على تشغيل التطبيق.</span>
+    </footer>
+  </div>
+
+  <script>
+    const LAYERS = [
+      {
+        id: 'customer',
+        title: '1. واجهات الزبون والتشغيل اليومي',
+        subtitle: 'الشاشات التي يستخدمها الزبون، الكاشير، المطبخ، النادل، والسائق',
+      },
+      {
+        id: 'admin',
+        title: '2. لوحات الإدارة والتسجيل والمنصة',
+        subtitle: 'إدارة المطعم الواحد، أدوات الاستيراد، وإدارة المنصة العامة (SaaS)',
+      },
+      {
+        id: 'api',
+        title: '3. الخادم وواجهات الـ API (Express)',
+        subtitle: 'نقطة الدخول server.ts مع الحماية، تحديد المعدل، والمعاملات الآمنة',
+      },
+      {
+        id: 'data',
+        title: '4. قاعدة البيانات والقواعد الأمنية (Firestore & Helpers)',
+        subtitle: 'مجموعات البيانات المحمية في firestore.rules والملفات المساعدة',
+      },
+    ];
+
+    const NODES = [
+      // Customer & Ops
+      { id: 'qr_menu', layer: 'customer', name: 'المنيو الرقمي للزبون', path: 'src/components/QRMenuView.tsx', desc: 'عرض الأصناف، السلة، اللغات (AR/TR/EN)، وإرسال الطلب.', links: ['orders', 'menu_items', 'categories', 'api_currency'] },
+      { id: 'restaurant_info', layer: 'customer', name: 'معلومات المطعم والخريطة', path: 'src/components/RestaurantInfoView.tsx', desc: 'ساعات العمل، الموقع على خرائط Google، ووسائل التواصل.', links: ['site_settings', 'reviews'] },
+      { id: 'standalone_app', layer: 'customer', name: 'تطبيق العميل المستقل', path: 'src/components/StandaloneClientAppView.tsx', desc: 'عرض مخصص لمطعم منفرد برابطه الخاص.', links: ['tenants', 'menu_items', 'orders'] },
+      { id: 'pos', layer: 'customer', name: 'نقطة البيع (الكاشير)', path: 'src/components/POSView.tsx', desc: 'إنشاء الطلبات السريعة وربطها بأجهزة الدفع.', links: ['orders', 'pos_terminals', 'order_counters'] },
+      { id: 'kds', layer: 'customer', name: 'شاشة المطبخ (KDS)', path: 'src/components/KDSView.tsx', desc: 'استلام الطلبات وتحديث حالة التحضير والجاهزية.', links: ['orders', 'queue'] },
+      { id: 'queue', layer: 'customer', name: 'شاشة انتظار الزبائن', path: 'src/components/QueueView.tsx', desc: 'عرض أرقام الطلبات قيد التحضير والجاهزة للاستلام.', links: ['orders', 'kds'] },
+      { id: 'waiter', layer: 'customer', name: 'شاشة النادل', path: 'src/components/WaiterView.tsx', desc: 'إدارة نداءات الطاولات وتسليم طلبات الصالة.', links: ['waiter_calls', 'orders'] },
+      { id: 'delivery', layer: 'customer', name: 'لوحة التوصيل', path: 'src/components/DeliveryView.tsx', desc: 'توزيع طلبات التوصيل والخريطة والتوجيه.', links: ['orders', 'drivers', 'driver_app'] },
+      { id: 'driver_app', layer: 'customer', name: 'تطبيق السائق', path: 'src/components/DriverAppView.tsx', desc: 'تحديث حالة التسليم والتحصيل والتوجيه عبر الخرائط.', links: ['orders', 'drivers'] },
+
+      // Admin & SaaS
+      { id: 'landing', layer: 'admin', name: 'الصفحة الرئيسية والتعريفية', path: 'src/components/LandingView.tsx', desc: 'واجهة التسويق لمنصة Menu Pro وباقات الاشتراك.', links: ['register', 'subscriptions'] },
+      { id: 'register', layer: 'admin', name: 'تسجيل مطعم جديد', path: 'src/components/RegisterView.tsx', desc: 'إنشاء حساب ومطعم جديد على المنصة.', links: ['api_auth', 'tenants', 'api_subsites'] },
+      { id: 'login', layer: 'admin', name: 'دخول المديرين', path: 'src/components/ManagerLoginView.tsx', desc: 'تسجيل الدخول بـ Firebase Auth وSSO والبصمة.', links: ['api_auth', 'webauthn'] },
+      { id: 'admin_view', layer: 'admin', name: 'لوحة إدارة المطعم', path: 'src/components/AdminView.tsx', desc: 'تجمع المنيو، الطلبات، الموظفين، العروض، والتقارير.', links: ['menu_section', 'doc_import', 'menu_items', 'orders', 'staff_users'] },
+      { id: 'menu_section', layer: 'admin', name: 'إدارة قائمة الطعام', path: 'src/components/admin/AdminMenuSection.tsx', desc: 'الأصناف والأقسام، معالج الكتالوج الجاهز، الفحص والسجل.', links: ['doc_import', 'menu_items', 'categories', 'api_gemini'] },
+      { id: 'doc_import', layer: 'admin', name: 'استيراد المنيو من ملف', path: 'src/components/admin/DocumentMenuImportPanel.tsx', desc: 'رفع PDF/Word/Excel/CSV، قراءة الجداول محلياً أو عبر AI.', links: ['api_anydoc', 'api_gemini', 'menu_items'] },
+      { id: 'ai_workshop', layer: 'admin', name: 'ورشة الذكاء الاصطناعي', path: 'src/components/ClientAIWorkshopView.tsx', desc: 'توليد واجهة ومحتوى المطعم عبر Gemini.', links: ['api_gemini', 'merchant_configs'] },
+      { id: 'saas_admin', layer: 'admin', name: 'لوحة إدارة المنصة (SaaS)', path: 'src/components/SaaSAdminView.tsx', desc: 'إدارة كل المطاعم المشتركة، الفواتير، والتفعيلات.', links: ['tenants', 'api_merchants', 'api_subsites', 'webhooks'] },
+      { id: 'subscriptions', layer: 'admin', name: 'الباقات والاشتراكات', path: 'src/components/SubscriptionsView.tsx', desc: 'عرض الخطط وإرسال طلبات التجديد (تبقى معلقة للموافقة).', links: ['api_subsites', 'webhooks', 'tenants'] },
+      { id: 'integrations', layer: 'admin', name: 'صفحة الربط والتكاملات', path: 'src/components/IntegrationsView.tsx', desc: 'إدارة ربط الموقع الرئيسي والطباعة والخدمات الخارجية.', links: ['api_subsites', 'api_currency'] },
+
+      // Backend API
+      { id: 'api_auth', layer: 'api', name: 'المصادقة وSSO وWebAuthn', path: '/api/auth/* · server/webauthnRoutes.ts', desc: 'التحقق من توكن Firebase، تبادل SSO، وبصمة المرور.', links: ['webauthn', 'users', 'staff_users'] },
+      { id: 'api_anydoc', layer: 'api', name: 'تحويل المستندات (anydoc)', path: 'POST /api/documents/to-markdown', desc: 'تحويل PDF وOffice وCSV إلى Markdown بالذاكرة (حد 6 MB).', links: ['doc_import', 'api_gemini'] },
+      { id: 'api_gemini', layer: 'api', name: 'خدمات الذكاء الاصطناعي', path: '/api/gemini/* · /api/ai/quick-menu-setup', desc: 'تحليل المنيو (نص/صورة)، الترجمة، التوليد، والمساعد.', links: ['menu_section', 'doc_import', 'ai_workshop'] },
+      { id: 'api_media', layer: 'api', name: 'رفع الوسائط المحسّنة', path: 'POST /api/media/upload', desc: 'رفع الصور السحابي مع التحقق من الدخول والصيغة.', links: ['user_uploads', 'menu_items'] },
+      { id: 'api_merchants', layer: 'api', name: 'إدارة التجار والمطاعم', path: '/api/merchants/* · /api/tenants/*', desc: 'حفظ إعدادات التاجر وتفعيل أو إيقاف الحساب.', links: ['merchant_configs', 'tenants'] },
+      { id: 'api_subsites', layer: 'api', name: 'الربط والـ Webhooks والاشتراكات', path: '/api/v1/saas/* · /api/webhooks/* · /api/subsites/*', desc: 'مزامنة الطلبات، تجديد الاشتراكات (HTTP 202 معلق)، وأحداث التسجيل.', links: ['webhooks', 'idempotency', 'order_counters', 'orders'] },
+      { id: 'api_currency', layer: 'api', name: 'أسعار الصرف والصحة', path: '/api/currency-rates · /api/healthz · /api/readyz', desc: 'تحديث العملات ومراقبة جاهزية الخادم وقاعدة البيانات.', links: ['qr_menu', 'integrations'] },
+      { id: 'server_utils', layer: 'api', name: 'وحدات الحماية والاعتمادية', path: 'server/{rateLimiter,idempotency,transactions,logger}.ts', desc: 'تحديد المعدل، منع التكرار، معاملات ذرية، وسجلات منقّحة.', links: ['api_subsites', 'api_anydoc', 'api_auth'] },
+
+      // Data & Rules
+      { id: 'tenants', layer: 'data', name: 'المستأجرون والمطاعم', path: 'Firestore: tenants · restaurants · menus', desc: 'بيانات كل مطعم، مالكه (ownerUid)، وإعدادات المنيو.', links: ['saas_admin', 'admin_view', 'standalone_app'] },
+      { id: 'menu_items', layer: 'data', name: 'الأصناف والأقسام والإضافات', path: 'Firestore: menu_items · categories · addons', desc: 'قائمة الطعام والأسعار والصور والتصنيفات.', links: ['qr_menu', 'menu_section', 'doc_import'] },
+      { id: 'orders', layer: 'data', name: 'الطلبات والعدادات الذرية', path: 'Firestore: orders · order_counters', desc: 'كل طلبات الصالة والسفري والتوصيل وحالاتها.', links: ['qr_menu', 'pos', 'kds', 'queue', 'delivery', 'driver_app'] },
+      { id: 'waiter_calls', layer: 'data', name: 'نداءات النادل والحجوزات', path: 'Firestore: waiter_calls · bookings · service_requests', desc: 'طلبات الطاولات والحجوزات المباشرة.', links: ['waiter', 'admin_view'] },
+      { id: 'drivers', layer: 'data', name: 'السائقون والموظفون والأجهزة', path: 'Firestore: drivers · staff_users · pos_terminals', desc: 'إدارة الطاقم والسائقين ونقاط البيع.', links: ['delivery', 'driver_app', 'pos', 'admin_view'] },
+      { id: 'site_settings', layer: 'data', name: 'الإعدادات والتقييمات', path: 'Firestore: site_settings · merchant_configs · reviews', desc: 'إعدادات الموقع، ألوان المطعم، وآراء الزبائن.', links: ['restaurant_info', 'ai_workshop', 'api_merchants'] },
+      { id: 'webhooks', layer: 'data', name: 'سجلات الاشتراكات وعدم التكرار', path: 'Firestore: subscription_webhooks · idempotency_keys', desc: 'حماية المعاملات المالية والـ Webhooks (للسيرفر فقط).', links: ['api_subsites', 'saas_admin'] },
+      { id: 'webauthn', layer: 'data', name: 'بيانات التحقق والوسائط', path: 'Firestore: webauthn_* · users · user_uploads', desc: 'مفاتيح الدخول بالبصمة وبيانات المستخدمين ورفوعاتهم.', links: ['api_auth', 'api_media', 'login'] },
+      { id: 'rules', layer: 'data', name: 'قواعد الأمان الصارمة', path: 'firestore.rules · docs/ENGINEERING_CHECKLISTS.md', desc: 'رفض افتراضي، تحقق ownerUid، ومنع تعديل العدادات من العميل.', links: ['tenants', 'orders', 'webhooks'] },
+    ];
+
+    const FLOWS = [
+      {
+        id: 'order_flow',
+        label: 'مسار الطلب الكامل',
+        summary: 'الزبون يرسل الطلب ← يُحفظ في قاعدة البيانات ← يظهر في المطبخ والكاشير ← شاشة الانتظار أو التوصيل والسائق.',
+        steps: ['qr_menu', 'orders', 'kds', 'queue', 'delivery', 'driver_app'],
+      },
+      {
+        id: 'import_flow',
+        label: 'مسار استيراد المنيو من ملف',
+        summary: 'مدير المطعم يرفع PDF/Word/Excel ← الخادم يحوّله عبر anydoc ← مراجعة أو تحليل Gemini ← حفظ في الأصناف.',
+        steps: ['menu_section', 'doc_import', 'api_anydoc', 'api_gemini', 'menu_items'],
+      },
+      {
+        id: 'saas_flow',
+        label: 'مسار الاشتراك وإدارة المنصة',
+        summary: 'تسجيل مطعم جديد ← حفظ بيانات المستأجر ← طلب تجديد معلق (HTTP 202) ← مراجعة لوحة إدارة المنصة.',
+        steps: ['landing', 'register', 'subscriptions', 'api_subsites', 'webhooks', 'saas_admin', 'tenants'],
+      },
+    ];
+
+    const state = {
+      activeLayer: 'all',
+      activeFlow: null,
+      selectedNodeId: null,
+      search: '',
+    };
+
+    const nodeMap = new Map(NODES.map((n) => [n.id, n]));
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function renderStats() {
+      const bar = document.getElementById('statsBar');
+      bar.replaceChildren();
+      const items = [
+        { value: String(NODES.filter((n) => n.layer === 'customer').length), label: 'واجهات الزبون والتشغيل' },
+        { value: String(NODES.filter((n) => n.layer === 'admin').length), label: 'لوحات الإدارة والمنصة' },
+        { value: String(NODES.filter((n) => n.layer === 'api').length), label: 'مجموعات API في الخادم' },
+        { value: String(NODES.filter((n) => n.layer === 'data').length), label: 'عقد البيانات والحماية' },
+      ];
+      items.forEach((it) => {
+        const card = el('div', 'stat-card');
+        card.appendChild(el('div', 'stat-value', it.value));
+        card.appendChild(el('div', 'stat-label', it.label));
+        bar.appendChild(card);
+      });
+    }
+
+    function renderControls() {
+      const lf = document.getElementById('layerFilters');
+      lf.replaceChildren(el('span', 'group-label', 'الطبقة:'));
+      const layerOpts = [{ id: 'all', label: 'الكل' }, ...LAYERS.map((l) => ({ id: l.id, label: l.title.replace(/^\d+\.\s*/, '') }))];
+      layerOpts.forEach((opt) => {
+        const btn = el('button', opt.id === state.activeLayer ? 'active' : '', opt.label);
+        btn.type = 'button';
+        btn.addEventListener('click', () => {
+          state.activeLayer = opt.id;
+          renderControls();
+          renderLayers();
+        });
+        lf.appendChild(btn);
+      });
+
+      const fb = document.getElementById('flowButtons');
+      fb.replaceChildren(el('span', 'group-label', 'تتبّع مسار:'));
+      FLOWS.forEach((flow) => {
+        const btn = el('button', flow.id === state.activeFlow ? 'active' : '', flow.label);
+        btn.type = 'button';
+        btn.addEventListener('click', () => {
+          state.activeFlow = state.activeFlow === flow.id ? null : flow.id;
+          state.activeLayer = 'all';
+          renderControls();
+          renderLayers();
+          renderFlowBanner();
+        });
+        fb.appendChild(btn);
+      });
+    }
+
+    function renderFlowBanner() {
+      const banner = document.getElementById('flowBanner');
+      const txt = document.getElementById('flowBannerText');
+      const flow = FLOWS.find((f) => f.id === state.activeFlow);
+      if (!flow) {
+        banner.classList.remove('visible');
+        return;
+      }
+      txt.textContent = `${flow.label}: ${flow.summary}`;
+      banner.classList.add('visible');
+    }
+
+    function renderInspector() {
+      const body = document.getElementById('inspectorBody');
+      body.replaceChildren();
+      const node = nodeMap.get(state.selectedNodeId);
+      if (!node) {
+        body.appendChild(
+          el('div', 'empty-inspector', 'اضغط على أي مربع في الخريطة لعرض دوره ومساره الفعلي داخل المشروع والأجزاء المرتبطة به.')
+        );
+        return;
+      }
+      const layer = LAYERS.find((l) => l.id === node.layer);
+      const wrap = el('div', 'detail-box');
+      wrap.appendChild(el('span', 'detail-tag', layer ? layer.title.replace(/^\d+\.\s*/, '') : node.layer));
+      wrap.appendChild(el('div', 'detail-title', node.name));
+      wrap.appendChild(el('div', '', node.desc));
+      wrap.appendChild(el('div', 'detail-path', node.path));
+
+      const relatedTitle = el('div', '', 'مرتبط مباشرة مع:');
+      relatedTitle.style.fontWeight = '700';
+      relatedTitle.style.marginTop = '4px';
+      wrap.appendChild(relatedTitle);
+
+      const ul = el('ul', 'conn-list');
+      const relatedIds = new Set(node.links || []);
+      NODES.forEach((other) => {
+        if ((other.links || []).includes(node.id)) relatedIds.add(other.id);
+      });
+      if (relatedIds.size === 0) {
+        ul.appendChild(el('li', '', 'عنصر مستقل.'));
+      } else {
+        relatedIds.forEach((rid) => {
+          const rn = nodeMap.get(rid);
+          if (!rn) return;
+          const li = el('li');
+          const linkBtn = el('button', '', rn.name);
+          linkBtn.type = 'button';
+          linkBtn.style.padding = '3px 8px';
+          linkBtn.style.fontSize = '11.5px';
+          linkBtn.addEventListener('click', () => {
+            state.selectedNodeId = rn.id;
+            renderLayers();
+            renderInspector();
+          });
+          li.appendChild(linkBtn);
+          ul.appendChild(li);
+        });
+      }
+      wrap.appendChild(ul);
+      body.appendChild(wrap);
+    }
+
+    function renderLayers() {
+      const container = document.getElementById('layersContainer');
+      container.replaceChildren();
+
+      const flow = FLOWS.find((f) => f.id === state.activeFlow);
+      const flowSteps = flow ? new Map(flow.steps.map((id, idx) => [id, idx + 1])) : null;
+      const q = state.search.trim().toLowerCase();
+
+      const visibleLayers = LAYERS.filter((l) => state.activeLayer === 'all' || l.id === state.activeLayer);
+
+      visibleLayers.forEach((layer, idx) => {
+        const layerNodes = NODES.filter((n) => n.layer === layer.id);
+        const section = el('section', 'layer-section');
+        const header = el('div', 'layer-header');
+        const left = el('div');
+        const title = el('h2', 'layer-title', layer.title);
+        left.appendChild(title);
+        left.appendChild(el('div', 'layer-subtitle', layer.subtitle));
+        header.appendChild(left);
+        header.appendChild(el('span', 'layer-badge', `${layerNodes.length} عنصر`));
+        section.appendChild(header);
+
+        const grid = el('div', 'nodes-grid');
+        layerNodes.forEach((node) => {
+          const btn = el('button', 'node-card');
+          btn.type = 'button';
+          if (state.selectedNodeId === node.id) btn.classList.add('selected');
+
+          const stepNum = flowSteps ? flowSteps.get(node.id) : undefined;
+          const matchesSearch =
+            !q ||
+            node.name.toLowerCase().includes(q) ||
+            node.desc.toLowerCase().includes(q) ||
+            node.path.toLowerCase().includes(q);
+
+          if (flowSteps) {
+            if (stepNum) btn.classList.add('flow-active');
+            else btn.classList.add('dimmed');
+          } else if (q && !matchesSearch) {
+            btn.classList.add('dimmed');
+          }
+
+          const titleRow = el('div', 'node-title-row');
+          titleRow.appendChild(el('span', 'node-name', node.name));
+          if (stepNum) {
+            titleRow.appendChild(el('span', 'step-chip', String(stepNum)));
+          }
+          btn.appendChild(titleRow);
+          btn.appendChild(el('div', 'node-desc', node.desc));
+          btn.appendChild(el('div', 'node-path', node.path));
+
+          btn.addEventListener('click', () => {
+            state.selectedNodeId = node.id;
+            renderLayers();
+            renderInspector();
+          });
+
+          grid.appendChild(btn);
+        });
+
+        section.appendChild(grid);
+        container.appendChild(section);
+
+        if (idx < visibleLayers.length - 1) {
+          container.appendChild(el('div', 'flow-arrow-row', '↕ تدفق البيانات والطلبات'));
+        }
+      });
+    }
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      state.search = e.target.value || '';
+      renderLayers();
+    });
+
+    document.getElementById('clearFlowBtn').addEventListener('click', () => {
+      state.activeFlow = null;
+      renderControls();
+      renderLayers();
+      renderFlowBanner();
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      state.activeLayer = 'all';
+      state.activeFlow = null;
+      state.search = '';
+      state.selectedNodeId = null;
+      document.getElementById('searchInput').value = '';
+      renderControls();
+      renderLayers();
+      renderFlowBanner();
+      renderInspector();
+    });
+
+    document.getElementById('themeToggle').addEventListener('click', (e) => {
+      const root = document.documentElement;
+      const isDark = root.getAttribute('data-theme') === 'dark';
+      root.setAttribute('data-theme', isDark ? 'light' : 'dark');
+      e.target.textContent = isDark ? 'الوضع الداكن' : 'الوضع الفاتح';
+    });
+
+    document.getElementById('printBtn').addEventListener('click', () => {
+      window.print();
+    });
+
+    renderStats();
+    renderControls();
+    renderLayers();
+  </script>
+</body>
+</html>
