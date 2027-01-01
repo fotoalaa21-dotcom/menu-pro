@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { SaaSTenant, SiteSettings } from '../types';
 import { auth, isVerifiedSuperAdminUser, signInWithSsoCustomToken } from '../lib/firebase';
+import { exchangeSsoCodeOnce, extractSsoParamsFromLocation } from '../lib/ssoCoordinator';
 import { QuickAccessLogin } from './QuickAccessLogin';
 
 interface TenantAdminAuthGateProps {
@@ -119,30 +120,18 @@ export const TenantAdminAuthGate: React.FC<TenantAdminAuthGateProps> = ({
 
   const attemptedSsoCodesRef = useRef<Set<string>>(new Set());
 
-  // Server-verified SSO Exchange Handler (never accepts unsigned client tokens)
+  // Server-verified SSO Exchange Handler (shared single-flight lock prevents race with App.tsx)
   const handleSsoCodeExchange = useCallback(async (code: string) => {
     setIsLoading(true);
     setErrorMsg('');
     setSuccessMsg('');
 
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 8000);
     try {
       const targetOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-      const response = await fetch('/api/auth/sso-exchange', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          code,
-          slug,
-          ...(targetOrigin ? { targetOrigin } : {}),
-        }),
-        signal: controller.signal,
-      });
-
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data?.success || !data?.customToken) {
-        setErrorMsg(data?.error || '🔒 تعذر التحقق من رمز الدخول الموحّد عبر الخادم. يرجى تسجيل الدخول مجدداً.');
+      const result = await exchangeSsoCodeOnce(code, slug, targetOrigin || undefined);
+      const data = result.data;
+      if (!result.ok || !data?.customToken) {
+        setErrorMsg(result.error || '🔒 تعذر التحقق من رمز الدخول الموحّد عبر الخادم. يرجى تسجيل الدخول مجدداً.');
         return;
       }
 
@@ -172,19 +161,10 @@ export const TenantAdminAuthGate: React.FC<TenantAdminAuthGateProps> = ({
       setSuccessMsg(`✅ تم التحقق الموحّد بنجاح لمطعم "${finalStoreName}"!`);
       setIsAuthenticated(true);
       onLoginSuccess(authedEmail || user.uid, finalStoreName);
-
-      try {
-        const cleanUrl = new URL(window.location.href);
-        cleanUrl.searchParams.delete('sso_code');
-        cleanUrl.searchParams.delete('sso_token');
-        cleanUrl.searchParams.delete('token');
-        window.history.replaceState({}, document.title, cleanUrl.toString());
-      } catch {}
     } catch (err) {
       console.error('Error exchanging SSO code:', err);
       setErrorMsg('تعذر الاتصال بخدمة الدخول الموحّد.');
     } finally {
-      window.clearTimeout(timeoutId);
       setIsLoading(false);
     }
   }, [matchedTenant, onLoginSuccess, restaurantName, sessionKey, slug]);
@@ -222,17 +202,7 @@ export const TenantAdminAuthGate: React.FC<TenantAdminAuthGateProps> = ({
   // Exchange one-time SSO code via backend (/api/auth/sso-exchange)
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      let rawCode = '';
-      try {
-        const params = new URLSearchParams(window.location.search);
-        rawCode = params.get('sso_code') || '';
-        if (!rawCode && window.location.hash.includes('sso_code=')) {
-          const parts = window.location.hash.split('sso_code=');
-          rawCode = parts[1]?.split('&')[0] || '';
-        }
-      } catch {}
-
-      const trimmedCode = rawCode.trim();
+      const { code: trimmedCode } = extractSsoParamsFromLocation();
       if (trimmedCode.length > 0 && !attemptedSsoCodesRef.current.has(trimmedCode)) {
         attemptedSsoCodesRef.current.add(trimmedCode);
         void handleSsoCodeExchange(trimmedCode);
@@ -243,7 +213,7 @@ export const TenantAdminAuthGate: React.FC<TenantAdminAuthGateProps> = ({
   // Wait briefly for initial Firebase Auth check so we never flash login on a valid session
   if (isCheckingAuth && !isMasterUser && !isLoading) {
     return (
-      <div dir="rtl" className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
         <div className="flex items-center gap-2.5 bg-white border border-slate-200 rounded-2xl px-4 py-3 text-xs font-bold text-slate-700 shadow-sm">
           <RefreshCw className="w-4 h-4 text-[#5A2D82] animate-spin shrink-0" />
           <span>جاري التحقق من جلسة الدخول...</span>
@@ -270,7 +240,7 @@ export const TenantAdminAuthGate: React.FC<TenantAdminAuthGateProps> = ({
   return (
     <div className="relative">
       {(isLoading || errorMsg || successMsg) && (
-        <div dir="rtl" className="fixed top-4 inset-x-4 z-[300] max-w-lg mx-auto">
+        <div className="fixed top-4 inset-x-4 z-[300] max-w-lg mx-auto">
           {isLoading && (
             <div className="flex items-center gap-2.5 bg-slate-900 text-white border border-amber-400/50 rounded-2xl px-4 py-3 text-xs font-bold shadow-xl">
               <RefreshCw className="w-4 h-4 text-amber-400 animate-spin shrink-0" />

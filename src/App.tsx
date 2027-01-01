@@ -39,6 +39,8 @@ import {
   clearGoogleRedirectResult,
   signInWithSsoCustomToken
 } from './lib/firebase';
+import { clearAllTenantClientStorage } from './lib/sessionCleanup';
+import { exchangeSsoCodeOnce, extractSsoParamsFromLocation } from './lib/ssoCoordinator';
 import { onAuthStateChanged } from 'firebase/auth';
 import { soundEngine } from './lib/soundEffects';
 import { 
@@ -74,7 +76,7 @@ import { cleanUpLocalStorageAndFirestore } from './utils/cleanupDatabase';
 import { BottomDock } from './components/BottomDock';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
-import { LandingView } from './components/LandingView';
+const LandingView = lazyWithRetry(() => import('./components/LandingView').then((m) => ({ default: m.LandingView })));
 
 // Retry once on transient chunk fetch errors before delegating to ErrorBoundary
 function lazyWithRetry<T extends React.ComponentType<any>>(
@@ -166,7 +168,7 @@ const ViewLoadingFallback: React.FC<ViewLoadingFallbackProps> = ({ onGoHome, onR
   };
 
   return (
-    <div className="min-h-[60vh] w-full flex flex-col items-center justify-center gap-3 px-4 text-center text-slate-500 font-cairo" dir="rtl">
+    <div className="min-h-[60vh] w-full flex flex-col items-center justify-center gap-3 px-4 text-center text-slate-500 font-cairo">
       <div className="w-9 h-9 rounded-full border-2 border-slate-200 border-t-[#5A2D82] animate-spin" />
       <span className="text-sm font-medium text-slate-700">جاري التحميل...</span>
       {isSlow && (
@@ -275,6 +277,15 @@ const resolveUrlRoute = (): { view: string; slug?: string } => {
       if (subRoute === 'admin') return { view: 'admin', slug: slugFromPath };
       if (subRoute === 'pin' || subRoute === 'quick-login' || subRoute === 'quick-access') return { view: 'quick-login', slug: slugFromPath };
       return { view: 'qr-menu', slug: slugFromPath };
+    }
+
+    // 3b. Support unified /m/:slug path (matching handleNavigate) to prevent landing page flash
+    if (path.startsWith('/m/') || hash.startsWith('#/m/')) {
+      const targetStr = path.startsWith('/m/') ? path : hash.replace(/^#/, '');
+      const slugFromPath = targetStr.replace(/^\/+m\//, '').split('/')[0]?.split('?')[0];
+      if (slugFromPath && slugFromPath !== 'qr') {
+        return { view: 'qr-menu', slug: decodeURIComponent(slugFromPath) };
+      }
     }
 
     // Direct Public Bio / Restaurant Info route (/b/:slug) for NFC & QR cards
@@ -1290,7 +1301,6 @@ export default function App() {
     };
   }, []);
   const [isMasterDrawerOpen, setIsMasterDrawerOpen] = useState<boolean>(false);
-  const [isOwnerLoginModalOpen, setIsOwnerLoginModalOpen] = useState<boolean>(false);
 
   // Firestore Real-time Listeners & Cloud Synchronization with Audio Alerts
   const isOrdersMountedRef = useRef<boolean>(false);
@@ -1771,21 +1781,7 @@ export default function App() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    let rawCode = '';
-    let urlSlug = '';
-    try {
-      const params = new URLSearchParams(window.location.search);
-      rawCode = (params.get('sso_code') || '').trim();
-      urlSlug = (params.get('slug') || params.get('store') || params.get('restaurant') || '').trim().toLowerCase();
-      if (!rawCode && window.location.hash.includes('sso_code=')) {
-        const afterHash = window.location.hash.split('?')[1] || window.location.hash.replace(/^#\/?/, '');
-        const hashParams = new URLSearchParams(afterHash);
-        rawCode = (hashParams.get('sso_code') || '').trim();
-        if (!urlSlug) {
-          urlSlug = (hashParams.get('slug') || hashParams.get('store') || '').trim().toLowerCase();
-        }
-      }
-    } catch {}
+    const { code: rawCode, slug: urlSlug } = extractSsoParamsFromLocation();
 
     if (!rawCode || attemptedRootSsoCodesRef.current.has(rawCode)) return;
     attemptedRootSsoCodesRef.current.add(rawCode);
@@ -1793,47 +1789,21 @@ export default function App() {
     setIsRootSsoExchanging(true);
     setRootSsoError('');
 
-    const clearSsoParamsFromUrl = () => {
-      try {
-        const cleanUrl = new URL(window.location.href);
-        cleanUrl.searchParams.delete('sso_code');
-        cleanUrl.searchParams.delete('sso_token');
-        cleanUrl.searchParams.delete('token');
-        window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
-      } catch {}
-    };
-
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 10000);
-
     void (async () => {
       try {
         const targetOrigin = window.location.origin;
-        const response = await fetch('/api/auth/sso-exchange', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            code: rawCode,
-            ...(urlSlug ? { slug: urlSlug } : {}),
-            ...(targetOrigin ? { targetOrigin } : {}),
-          }),
-          signal: controller.signal,
-        });
-        const data: any = await response.json().catch(() => ({}));
-        if (!response.ok || !data?.success || !data?.customToken) {
-          clearSsoParamsFromUrl();
-          setRootSsoError(data?.error || 'تعذر التحقق من رمز الدخول الموحّد. يرجى تسجيل الدخول مجدداً.');
+        const result = await exchangeSsoCodeOnce(rawCode, urlSlug || undefined, targetOrigin);
+        const data: any = result.data;
+        if (!result.ok || !data?.customToken) {
+          setRootSsoError(result.error || 'تعذر التحقق من رمز الدخول الموحّد. يرجى تسجيل الدخول مجدداً.');
           return;
         }
 
         const { user, error } = await signInWithSsoCustomToken(data.customToken);
         if (error || !user) {
-          clearSsoParamsFromUrl();
           setRootSsoError(error || 'تعذر إتمام تسجيل الدخول الموحّد.');
           return;
         }
-
-        clearSsoParamsFromUrl();
 
         const isMaster = Boolean(isVerifiedSuperAdminUser(user) || data?.user?.isMaster);
         if (isMaster) {
@@ -1872,10 +1842,8 @@ export default function App() {
         setCurrentView('admin');
         showNotification('✅ تم تسجيل الدخول الموحّد إلى لوحة تحكم مطعمك بنجاح.');
       } catch {
-        clearSsoParamsFromUrl();
         setRootSsoError('تعذر الاتصال بخدمة الدخول الموحّد حالياً.');
       } finally {
-        window.clearTimeout(timeoutId);
         isRootSsoExchangingRef.current = false;
         setIsRootSsoExchanging(false);
       }
@@ -1885,9 +1853,9 @@ export default function App() {
   // Sub-path & Custom Domain Route Handling (/m/:restaurantName, /b/:businessName, /admin, /saas, /pos, /kds, /waiter, /delivery, custom domains)
   useEffect(() => {
     const handleLocationChange = () => {
-      const initialParams = new URLSearchParams(window.location.search);
+      const { code: pendingSsoCode } = extractSsoParamsFromLocation();
       // Prevent redirect loops while a root SSO code exchange is in flight
-      if (isRootSsoExchangingRef.current || initialParams.has('sso_code')) {
+      if (isRootSsoExchangingRef.current || pendingSsoCode.length > 0) {
         return;
       }
       // Clean root route check before resolving paths
@@ -2436,7 +2404,6 @@ export default function App() {
     }
 
     setIsOwnerLoggedIn(true);
-    setIsOwnerLoginModalOpen(false);
     
     const slugFromStore = cleanStoreName.toLowerCase().replace(/\s+/g, '-');
     loadRestaurantData(slugFromStore);
@@ -2445,31 +2412,35 @@ export default function App() {
     handleNavigate('admin');
   };
 
-  const handleLogoutOwner = () => {
-    const prevView = currentView;
+  const resetTenantReactState = useCallback(() => {
+    setSiteSettings({ ...initialSiteSettings });
+    setMenuItems([]);
+    setCategories([]);
+    setOrders([]);
+    setDrivers([]);
+    setWaiterCalls([]);
+    setTenants([]);
+    setStaffUsers([]);
+    setReviews([]);
+    setOffers([]);
+    setCurrentStaffUser(null);
+    setStaffTokenClaims(null);
+    setActiveSlug('');
+    setStandaloneSlug('');
+    setCart([]);
+    setIsCartOpen(false);
+  }, []);
+
+  const handleLogoutOwner = async () => {
     setIsOwnerLoggedIn(false);
     setIsSuperAdmin(false);
+    isSuperAdminRef.current = false;
+    isOwnerLoggedInRef.current = false;
     setAuthEpoch(Date.now());
-    void logOutFirebase();
-    try {
-      localStorage.removeItem('saas_super_admin');
-      localStorage.removeItem('menupro_is_master');
-      localStorage.removeItem('owner_logged_in');
-      localStorage.removeItem('owner_store');
-      localStorage.removeItem('owner_phone');
-      
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        Object.keys(sessionStorage).forEach(key => {
-          if (key.startsWith('auth_gate_') || key.startsWith('tenant_admin_auth_')) {
-            sessionStorage.removeItem(key);
-          }
-        });
-      }
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('operational-auth-lock'));
-      }
-    } catch {}
-    
+    await logOutFirebase();
+    resetTenantReactState();
+    clearAllTenantClientStorage();
+
     showNotification('🔒 تم تسجيل الخروج وإقفال لوحة الإدارة');
     setCurrentView('landing');
     const newPath = '/';
@@ -2544,6 +2515,7 @@ export default function App() {
     email?: string;
     phone?: string;
     password?: string;
+    ownerUid?: string;
     plan: string; 
     price: number; 
     type: 'شهري' | 'سنوي';
@@ -2570,6 +2542,7 @@ export default function App() {
 
     const createdByVerifiedMaster = isVerifiedSuperAdminUser(auth.currentUser);
     const suppliedPassword = (newTenantData.password || '').trim();
+    const resolvedOwnerUid = newTenantData.ownerUid || auth.currentUser?.uid || undefined;
 
     const newTenant: SaaSTenant = {
       id: nextId,
@@ -2578,7 +2551,8 @@ export default function App() {
       email: cleanEmail,
       phone: newTenantData.phone || '+90 555 000 00 00',
       username: cleanUsername,
-      ...(suppliedPassword ? { password: suppliedPassword, pin: suppliedPassword } : {}),
+      ...(resolvedOwnerUid ? { ownerUid: resolvedOwnerUid } : {}),
+      ...(suppliedPassword && !newTenantData.ownerUid ? { password: suppliedPassword, pin: suppliedPassword } : {}),
       plan: planName,
       price: planPrice,
       type: newTenantData.type || 'شهري',
@@ -2596,8 +2570,8 @@ export default function App() {
       languages: newTenantData.languages || ['العربية']
     };
 
-    // 1. Send Firebase Email Verification only when a password was explicitly provided by admin/user
-    if (newTenant.email && suppliedPassword) {
+    // 1. Send Firebase Email Verification only if registration flow did not already create & verify via ownerUid
+    if (!newTenantData.ownerUid && newTenant.email && suppliedPassword) {
       sendVerificationToManagerEmail(newTenant.email, suppliedPassword).catch(console.error);
     }
 
@@ -3305,13 +3279,19 @@ export default function App() {
 
   // Driver & Delivery Hub Handlers
   const handleAddDriver = (newDriverData: Omit<Driver, 'id'>) => {
+    const activeOwnerUid = getActiveOwnerUid();
     const driver: Driver = {
       ...newDriverData,
       id: Date.now()
     };
     setDrivers(prev => [...prev, driver]);
     if (db) {
-      safeSetDoc(doc(db, 'drivers', String(driver.id)), driver);
+      safeSetDoc(doc(db, 'drivers', String(driver.id)), {
+        ...driver,
+        restaurantId: activeRestaurantId,
+        tenantSlug: activeScopedSlug,
+        ...(activeOwnerUid ? { ownerUid: activeOwnerUid } : {}),
+      });
     }
     showNotification(`🛵 تم إضافة السائق الجديد (${driver.name}) بنجاح!`);
   };
@@ -4192,41 +4172,33 @@ export default function App() {
     showNotification(`🔑 تم تسجيل الدخول كـ (${user.name}) - المسمى: ${user.role}`);
   };
 
-  const handleLogoutStaffUser = () => {
+  const handleLogoutStaffUser = async () => {
     const prevView = currentView;
+    const currentSlug = activeSlug || siteSettings.slug || 'menu-pro';
     setCurrentStaffUser(null);
+    setStaffTokenClaims(null);
     setIsSuperAdmin(false);
     setIsOwnerLoggedIn(false);
+    isSuperAdminRef.current = false;
+    isOwnerLoggedInRef.current = false;
     setAuthEpoch(Date.now());
-    void logOutFirebase();
-    try {
-      localStorage.removeItem('saas_super_admin');
-      localStorage.removeItem('menupro_is_master');
-      localStorage.removeItem('owner_logged_in');
-      localStorage.removeItem('owner_store');
-      localStorage.removeItem('owner_phone');
-      
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        Object.keys(sessionStorage).forEach(key => {
-          if (key.startsWith('auth_gate_') || key.startsWith('tenant_admin_auth_')) {
-            sessionStorage.removeItem(key);
-          }
-        });
-      }
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('operational-auth-lock'));
-      }
-    } catch (e) {
-      console.warn('Session clear notice:', e);
-    }
-    
-    showNotification('🔒 تم تسجيل الخروج وقفل الشاشة');
+    await logOutFirebase();
+
     const operationalViews = ['pos', 'kds', 'waiter', 'delivery', 'queue', 'admin'];
+    if (!operationalViews.includes(prevView)) {
+      resetTenantReactState();
+    }
+    clearAllTenantClientStorage();
+
+    showNotification('🔒 تم تسجيل الخروج وقفل الشاشة');
     if (operationalViews.includes(prevView)) {
       setCurrentView(prevView);
     } else {
-      const currentSlug = activeSlug || siteSettings.slug || 'menu-pro';
+      const pinPath = `/m/qr/${encodeURIComponent(currentSlug)}/pin`;
       setCurrentView('quick-login');
+      if (typeof window !== 'undefined' && window.location.pathname !== pinPath) {
+        window.history.pushState(null, '', pinPath);
+      }
     }
   };
 
@@ -4380,6 +4352,8 @@ export default function App() {
   const isNoPaddingView = isOperationalView || currentView === 'register' || currentView === 'landing' || currentView === 'manager-login' || currentView === 'quick-login' || currentView === 'saas' || currentView === 'admin' || currentView === 'driver' || currentView === 'driver-app';
   const isIOSView = currentView === 'saas' || currentView === 'admin';
 
+  const publicSiteSettings = useMemo(() => sanitizePublicSiteSettings(siteSettings), [siteSettings]);
+
   if (standaloneSlug && currentView === 'standalone-app') {
     return (
       <ErrorBoundary fallbackTitle="تعذر تحميل التطبيق المستقل" fallbackMessage="حدث تأخير أو خطأ أثناء تحميل الصفحة، يمكنك إعادة المحاولة الآن.">
@@ -4405,7 +4379,6 @@ export default function App() {
   );
   const activePlanName = currentTenant?.plan || siteSettings.currentPlan || 'الباقة الاحترافية Pro';
   const currentEnabledFeatures = currentTenant?.enabledFeatures ?? ['qr-menu', 'pos', 'kds', 'waiter', 'delivery', 'driver', 'queue', 'customHtml', 'aiStudio'];
-  const publicSiteSettings = useMemo(() => sanitizePublicSiteSettings(siteSettings), [siteSettings]);
 
   return (
     <div 
@@ -4773,19 +4746,28 @@ export default function App() {
         )}
 
         {currentView === 'queue' && (
-          !(isSuperAdmin && isVerifiedSuperAdminUser(auth.currentUser)) && !isFeatureEnabled(currentEnabledFeatures, 'queue') ? (
-            <DisabledScreenNotice
-              screenName="شاشة عرض الدور والانتظار (Queue)"
-              restaurantName={siteSettings.brandName}
-              onNavigateView={handleNavigate}
-            />
-          ) : (
+          <OperationalAuthGate
+            key={`queue_${authEpoch}`}
+            role="queue"
+            restaurantName={siteSettings.brandName}
+            slug={currentStoreSlug}
+            planName={activePlanName}
+            logoUrl={siteSettings.logoUrl}
+            logoEmoji={siteSettings.logoEmoji}
+            staffUsers={staffUsers}
+            tenantPin={siteSettings.pin}
+            isSuperAdmin={isSuperAdmin}
+            isOwnerLoggedIn={isOwnerLoggedIn}
+            enabledFeatures={currentEnabledFeatures}
+            onNavigateHome={handleLogoutStaffUser}
+            onNavigateView={handleNavigate}
+          >
             <QueueView 
               orders={orders}
               siteSettings={siteSettings}
               onNavigateView={handleNavigate}
             />
-          )
+          </OperationalAuthGate>
         )}
 
         {currentView === 'admin' && (
@@ -5149,14 +5131,14 @@ export default function App() {
               />
             </ErrorBoundary>
           ) : !isAuthReady ? (
-            <div className="min-h-[80vh] flex items-center justify-center p-6 text-center font-cairo" dir="rtl">
+            <div className="min-h-[80vh] flex items-center justify-center p-6 text-center font-cairo">
               <div className="flex flex-col items-center gap-3">
                 <div className="w-10 h-10 rounded-full border-4 border-[#5A2D82]/20 border-t-[#5A2D82] animate-spin" />
                 <p className="text-sm font-bold text-slate-700">جاري استعادة جلسة لوحة التحكم الرئيسية...</p>
               </div>
             </div>
           ) : (
-            <div className="min-h-[70vh] flex items-center justify-center p-6 text-center font-cairo" dir="rtl">
+            <div className="min-h-[70vh] flex items-center justify-center p-6 text-center font-cairo">
               <div className="bg-white border border-slate-200 rounded-3xl p-8 max-w-md shadow-lg space-y-4">
                 <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto text-2xl font-black">
                   🔒
@@ -5191,13 +5173,19 @@ export default function App() {
         {currentView === 'ai-workshop' && isSuperAdmin && (
           <ClientAIWorkshopView
             onMerchantCreated={(m) => showNotification(`✨ تم توليد وتصنيف وبناء متجر ${m.businessName} بالذكاء الاصطناعي!`)}
-            onOpenStandaloneLink={(slug) => setStandaloneSlug(slug)}
+            onOpenStandaloneLink={(slug) => {
+              setStandaloneSlug(slug);
+              setCurrentView('standalone-app');
+            }}
           />
         )}
 
         {currentView === 'global-manager' && isSuperAdmin && (
           <GlobalMerchantManager
-            onOpenStandaloneLink={(slug) => setStandaloneSlug(slug)}
+            onOpenStandaloneLink={(slug) => {
+              setStandaloneSlug(slug);
+              setCurrentView('standalone-app');
+            }}
           />
         )}
       </Suspense>
@@ -5231,8 +5219,7 @@ export default function App() {
           isItemModalOpen ||
           isCategoryModalOpen ||
           editingTenant ||
-          isRegisterModalOpen ||
-          isOwnerLoginModalOpen
+          isRegisterModalOpen
         ) && (
           <Modals 
             receiptOrder={receiptOrder}
@@ -5253,9 +5240,6 @@ export default function App() {
             isRegisterModalOpen={isRegisterModalOpen}
             onCloseRegisterModal={() => setIsRegisterModalOpen(false)}
             onRegisterTenant={handleRegisterTenant}
-            isOwnerLoginModalOpen={isOwnerLoginModalOpen}
-            onCloseOwnerLoginModal={() => setIsOwnerLoginModalOpen(false)}
-            onOwnerLoginSuccess={handleOwnerLoginSuccess}
             siteSettings={siteSettings}
             tenants={tenants}
           />
@@ -5345,7 +5329,6 @@ export default function App() {
       {/* Global Root SSO Verification Overlay / Error Notice */}
       {(isRootSsoExchanging || rootSsoError) && (
         <div
-          dir="rtl"
           className="fixed top-4 inset-x-4 z-[400] max-w-lg mx-auto font-cairo"
         >
           {isRootSsoExchanging ? (

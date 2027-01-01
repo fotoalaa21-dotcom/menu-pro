@@ -113,7 +113,7 @@ export const GlobalMerchantManager: React.FC<GlobalMerchantManagerProps> = ({
 
         <button
           onClick={fetchMerchants}
-          className="bg-white hover:bg-slate-700 text-amber-300 border border-amber-500/30 px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2"
+          className="bg-white hover:bg-amber-50 text-amber-700 border border-amber-400/60 px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2 transition cursor-pointer"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           <span>تحديث المتاجر</span>
@@ -250,7 +250,7 @@ export const GlobalMerchantManager: React.FC<GlobalMerchantManagerProps> = ({
                     type="text"
                     value={editingMerchant.businessName}
                     onChange={(e) => setEditingMerchant({ ...editingMerchant, businessName: e.target.value })}
-                    className="w-full bg-white border border-slate-700 rounded-xl p-2.5 text-white font-bold"
+                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 placeholder:text-slate-400 font-bold"
                   />
                 </div>
 
@@ -260,7 +260,7 @@ export const GlobalMerchantManager: React.FC<GlobalMerchantManagerProps> = ({
                     type="text"
                     value={editingMerchant.tagline || ''}
                     onChange={(e) => setEditingMerchant({ ...editingMerchant, tagline: e.target.value })}
-                    className="w-full bg-white border border-slate-700 rounded-xl p-2.5 text-white"
+                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 placeholder:text-slate-400"
                   />
                 </div>
               </div>
@@ -271,7 +271,7 @@ export const GlobalMerchantManager: React.FC<GlobalMerchantManagerProps> = ({
                   rows={3}
                   value={editingMerchant.bio || ''}
                   onChange={(e) => setEditingMerchant({ ...editingMerchant, bio: e.target.value })}
-                  className="w-full bg-white border border-slate-700 rounded-xl p-2.5 text-white resize-none"
+                  className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 placeholder:text-slate-400 resize-none"
                 />
               </div>
 
@@ -282,7 +282,7 @@ export const GlobalMerchantManager: React.FC<GlobalMerchantManagerProps> = ({
                     type="text"
                     value={editingMerchant.whatsappNumber || ''}
                     onChange={(e) => setEditingMerchant({ ...editingMerchant, whatsappNumber: e.target.value })}
-                    className="w-full bg-white border border-slate-700 rounded-xl p-2.5 text-white"
+                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 placeholder:text-slate-400"
                   />
                 </div>
 
@@ -291,7 +291,7 @@ export const GlobalMerchantManager: React.FC<GlobalMerchantManagerProps> = ({
                   <select
                     value={editingMerchant.active ? 'active' : 'suspended'}
                     onChange={(e) => setEditingMerchant({ ...editingMerchant, active: e.target.value === 'active' })}
-                    className="w-full bg-white border border-slate-700 rounded-xl p-2.5 text-white font-bold"
+                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 font-bold"
                   >
                     <option value="active">مفعل وقائم (Active)</option>
                     <option value="suspended">موقوف / تجميد (Suspended)</option>

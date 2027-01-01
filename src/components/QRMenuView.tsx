@@ -1422,7 +1422,7 @@ ${orderMetaDetails}
             <div 
               className="p-8 rounded-3xl border border-dashed text-center space-y-3"
               style={{
-                backgroundColor: aiTheme?.cardBgColor || '#1a1815',
+                backgroundColor: aiTheme?.cardBgColor || '#ffffff',
                 borderColor: (aiTheme?.primaryColor || '#d4af37') + '30',
                 borderRadius: currentBorderRadius,
               }}
@@ -2122,50 +2122,11 @@ ${orderMetaDetails}
             </>
           )}
 
-          {/* Persistent Floating Cart Bar inside Menu View */}
-          {cartItemCount > 0 && activeTab === 'menu' && (
-            <div className="sticky bottom-[76px] z-30 px-2.5 sm:px-4 py-1.5 animate-slideUp">
-              <div 
-                style={{ backgroundColor: '#7E341B' }}
-                className="w-full text-white rounded-2xl p-2.5 sm:p-3 shadow-xl border border-amber-300/40 flex items-center justify-between gap-2 backdrop-blur-md"
-              >
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-amber-400 text-slate-950 font-black flex items-center justify-center shrink-0 shadow-md">
-                    <ShoppingBasket className="w-4.5 h-4.5" />
-                  </div>
-                  <div className="text-right">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-extrabold text-xs text-white flex items-center gap-1">
-                        <AnimatedCount value={cartItemCount} />
-                        <span>{currentLang === 'tr' ? 'ürün sepette' : currentLang === 'en' ? 'items' : 'وجبات محددة'}</span>
-                      </span>
-                      <span className="bg-amber-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full border border-amber-200 shadow-2xs">
-                        {cartSubtotal.toFixed(2)} {siteSettings.currency}
-                      </span>
-                    </div>
-                    <p className="text-[9px] text-[#fcdcd0] font-bold mt-0.5">المبلغ الحالي لطلبك متاح للمعاينة الفورية ⚡</p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('cart');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl transition shadow-md flex items-center gap-1 shrink-0 active:scale-95 cursor-pointer"
-                >
-                  <span>عرض السلة</span>
-                  <ChevronLeft className="w-3.5 h-3.5 stroke-[3]" />
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       )}
 
       {/* ========================================================================= */}
-      {/* TAB: SPECIAL OFFERS VIEW (قسم العروض والخصومات) */}
+      {/* TAB: SPECIAL OFFERS VIEW */}
       {/* ========================================================================= */}
       {activeTab === 'offers' && (
         <div className="space-y-4 font-cairo">
@@ -2173,7 +2134,7 @@ ${orderMetaDetails}
             style={{ backgroundColor: '#7E341B' }}
             className="text-white py-3.5 text-center font-black text-sm sm:text-base rounded-b-[24px] shadow-sm"
           >
-            عروض حصرية وخصومات
+            {currentLang === 'tr' ? 'Özel Fırsatlar ve İndirimler' : currentLang === 'en' ? 'Exclusive Offers & Discounts' : 'عروض حصرية وخصومات'}
           </div>
 
           {offers.filter(o => o.active !== false).length === 0 ? (
@@ -2181,8 +2142,12 @@ ${orderMetaDetails}
               <div className="w-12 h-12 bg-[#fdf2ee] text-[#a84223] border border-[#f5c7b9] rounded-full flex items-center justify-center mx-auto text-xl font-black">
                 🎁
               </div>
-              <h3 className="font-extrabold text-[#1c1917] text-sm">لا توجد عروض حالياً</h3>
-              <p className="text-xs text-[#78716c]">تابعنا دائماً للحصول على أحدث التخفيضات والوجبات العائلية.</p>
+              <h3 className="font-extrabold text-[#1c1917] text-sm">
+                {currentLang === 'tr' ? 'Şu anda aktif fırsat bulunmuyor' : currentLang === 'en' ? 'No active offers right now' : 'لا توجد عروض حالياً'}
+              </h3>
+              <p className="text-xs text-[#78716c]">
+                {currentLang === 'tr' ? 'En yeni indirimler ve aile menüleri için bizi takip edin.' : currentLang === 'en' ? 'Check back soon for the latest discounts and family combos.' : 'تابعنا دائماً للحصول على أحدث التخفيضات والوجبات العائلية.'}
+              </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -2197,7 +2162,7 @@ ${orderMetaDetails}
                         className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                       />
                       {offer.badge && (
-                        <span className="absolute top-3 right-3 bg-[#a84223] text-white font-black text-xs px-3 py-1 rounded-full shadow-md flex items-center gap-1 border border-white/30">
+                        <span className="absolute top-3 end-3 bg-[#a84223] text-white font-black text-xs px-3 py-1 rounded-full shadow-md flex items-center gap-1 border border-white/30">
                           🔥 {offer.badge}
                         </span>
                       )}
@@ -2705,23 +2670,35 @@ ${orderMetaDetails}
               <div className="flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-amber-600" />
                 <h2 className="font-extrabold text-slate-900 text-sm sm:text-base">
-                  فاتورة الطلبات والخدمة الخاصة بك ({selectedTable})
+                  {currentLang === 'tr'
+                    ? `Siparişleriniz ve Masa Hesabı (${selectedTable})`
+                    : currentLang === 'en'
+                    ? `Your Orders & Table Bill (${selectedTable})`
+                    : `فاتورة الطلبات والخدمة الخاصة بك (${selectedTable})`}
                 </h2>
               </div>
               <span className="text-xs bg-amber-50 text-amber-900 font-extrabold px-3 py-1 rounded-full border border-amber-200 tabular-nums">
-                المجموع: {tableGrandTotal.toFixed(2)} {siteSettings.currency}
+                {currentLang === 'tr' ? 'Toplam: ' : currentLang === 'en' ? 'Total: ' : 'المجموع: '}
+                <bdi dir="ltr">{tableGrandTotal.toFixed(2)} {siteSettings.currency}</bdi>
               </span>
             </div>
 
             {tableOrders.length === 0 ? (
               <div className="text-center py-10 space-y-2">
                 <Receipt className="w-10 h-10 text-slate-600 mx-auto" />
-                <p className="text-xs font-bold text-slate-600">لا توجد طلبات نشطة مسجلة حالياً لهذه الطاولة</p>
+                <p className="text-xs font-bold text-slate-600">
+                  {currentLang === 'tr'
+                    ? 'Bu masa için aktif sipariş bulunmuyor'
+                    : currentLang === 'en'
+                    ? 'No active orders for this table yet'
+                    : 'لا توجد طلبات نشطة مسجلة حالياً لهذه الطاولة'}
+                </p>
                 <button 
+                  type="button"
                   onClick={() => setActiveTab('menu')}
-                  className="bg-amber-500 text-slate-950 text-xs font-black px-4 py-2 rounded-xl shadow-sm hover:bg-amber-400"
+                  className="bg-amber-500 text-slate-950 text-xs font-black px-4 py-2 rounded-xl shadow-sm hover:bg-amber-400 cursor-pointer"
                 >
-                  تصفح المنيو وإضافة أطباق
+                  {currentLang === 'tr' ? 'Menüyü İncele ve Ürün Ekle' : currentLang === 'en' ? 'Browse Menu & Add Items' : 'تصفح المنيو وإضافة أطباق'}
                 </button>
               </div>
             ) : (
@@ -2731,17 +2708,24 @@ ${orderMetaDetails}
                   <div>
                     <h3 className="font-black text-xs sm:text-sm flex items-center gap-1.5">
                       <CreditCard className="w-4 h-4 text-slate-950" />
-                      طلب الفاتورة والمحاسبة عند الطاولة 💳
+                      {currentLang === 'tr' ? 'Hesap ve POS İsteği' : currentLang === 'en' ? 'Request Bill & Table Payment' : 'طلب الفاتورة والمحاسبة عند الطاولة 💳'}
                     </h3>
                     <p className="text-[11px] font-bold text-slate-900 mt-0.5">
-                      اضغط أدناه لاستدعاء النادل مع جهاز الشبكة POS أو تحصيل الكاش وطباعة الفاتورة فوراً.
+                      {currentLang === 'tr'
+                        ? 'Garsonu POS cihazı veya nakit ödeme ve fiş için çağırın.'
+                        : currentLang === 'en'
+                        ? 'Tap below to call your waiter with a POS terminal or cash receipt.'
+                        : 'اضغط أدناه لاستدعاء النادل مع جهاز الشبكة POS أو تحصيل الكاش وطباعة الفاتورة فوراً.'}
                     </p>
                   </div>
                   <button
-                    onClick={() => handleSendWaiterCall('طلب الفاتورة والحساب 💳')}
-                    className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs px-4 py-2.5 rounded-xl transition shadow flex items-center gap-1 shrink-0 active:scale-95"
+                    type="button"
+                    onClick={() => handleSendWaiterCall(currentLang === 'tr' ? 'Hesap talebi 💳' : currentLang === 'en' ? 'Bill request 💳' : 'طلب الفاتورة والحساب 💳')}
+                    className="bg-slate-950 hover:bg-slate-800 text-amber-300 font-black text-xs px-4 py-2.5 rounded-xl transition shadow flex items-center gap-1 shrink-0 active:scale-95 cursor-pointer"
                   >
-                    <span>إرسال طلب الفاتورة للنادل 🧾</span>
+                    <span>
+                      {currentLang === 'tr' ? 'Hesap İste 🧾' : currentLang === 'en' ? 'Request Bill 🧾' : 'إرسال طلب الفاتورة للنادل 🧾'}
+                    </span>
                   </button>
                 </div>
 
@@ -3294,7 +3278,7 @@ ${orderMetaDetails}
               <button
                 type="button"
                 onClick={() => setIsStaffLoginModalOpen(false)}
-                className="absolute top-4 left-4 text-slate-600 hover:text-white text-sm font-black p-1 bg-white rounded-full cursor-pointer"
+                className="absolute top-4 end-4 w-8 h-8 flex items-center justify-center text-slate-700 hover:text-slate-950 text-sm font-black bg-white hover:bg-slate-200 rounded-full cursor-pointer transition"
               >
                 ✕
               </button>

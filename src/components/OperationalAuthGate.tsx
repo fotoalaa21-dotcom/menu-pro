@@ -12,7 +12,7 @@ export const DisabledScreenNotice: React.FC<{
   restaurantName?: string;
   onNavigateView?: (view: string) => void;
 }> = ({ screenName, restaurantName, onNavigateView }) => (
-  <div className="min-h-screen w-full flex items-center justify-center p-6 bg-[#F2F2F7] font-cairo" dir="rtl">
+  <div className="min-h-screen w-full flex items-center justify-center p-6 bg-[#F2F2F7] font-cairo">
     <div className="max-w-md w-full bg-white border border-slate-200 rounded-3xl p-8 text-center space-y-5 shadow-lg">
       <div className="w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center mx-auto text-3xl">
         🔒
@@ -191,7 +191,6 @@ const OperationalAuthGateInner: React.FC<OperationalAuthGateProps> = ({
     setIsAuthenticated(true);
     if (typeof window !== 'undefined' && slug) {
       sessionStorage.setItem(storageKey, 'true');
-      localStorage.setItem('owner_logged_in', 'true');
     }
   };
 
@@ -207,7 +206,7 @@ const OperationalAuthGateInner: React.FC<OperationalAuthGateProps> = ({
 
   if (isAuthenticated || isMasterUser) {
     return (
-      <div className="min-h-screen flex flex-col font-cairo dir-rtl transition-colors duration-200 selection:bg-amber-400 selection:text-slate-950 bg-white text-slate-900">
+      <div className="min-h-screen flex flex-col font-cairo transition-colors duration-200 selection:bg-amber-400 selection:text-slate-950 bg-white text-slate-900">
         {isMasterUser && (
           <div className="bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600 text-slate-950 px-4 py-1.5 text-xs font-black flex items-center justify-between shadow-md relative z-50">
             <div className="flex items-center gap-2">

@@ -438,7 +438,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('admin')}
-                  className="w-8 h-8 rounded-lg bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 border border-slate-200 flex items-center justify-center transition cursor-pointer shrink-0"
+                  className="w-11 h-11 sm:w-8 sm:h-8 rounded-lg bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 border border-slate-200 flex items-center justify-center transition cursor-pointer shrink-0"
                   title="لوحة التحكم"
                 >
                   <Settings className="w-4 h-4" />
@@ -457,13 +457,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                   currentTenantSlug={currentTenantSlug}
                   isSuperAdmin={isSuperAdmin}
                   isDark={false}
-                  triggerClassName="w-8 h-8 rounded-lg bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 border border-slate-200 flex items-center justify-center transition cursor-pointer shrink-0"
+                  triggerClassName="w-11 h-11 sm:w-8 sm:h-8 rounded-lg bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 border border-slate-200 flex items-center justify-center transition cursor-pointer shrink-0"
                 />
 
                 <button
                   type="button"
                   onClick={onLogoutOwner}
-                  className="w-8 h-8 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-slate-200 flex items-center justify-center transition cursor-pointer shrink-0"
+                  className="w-11 h-11 sm:w-8 sm:h-8 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-slate-200 flex items-center justify-center transition cursor-pointer shrink-0"
                   title="تسجيل الخروج"
                   aria-label="تسجيل الخروج"
                 >

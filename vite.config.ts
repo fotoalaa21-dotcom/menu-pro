@@ -17,7 +17,7 @@ export default defineConfig(() => {
           name: 'Menu Pro',
           short_name: 'Menu Pro',
           description: 'منصة Menu Pro لحلول المنيو الرقمي الذكي بالباركود (QR Menu) وإدارة الطلبات والمطاعم',
-          theme_color: '#0f172a',
+          theme_color: '#5A2D82',
           background_color: '#ffffff',
           display: 'standalone',
           orientation: 'any',

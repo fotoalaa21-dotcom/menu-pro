@@ -3080,7 +3080,7 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
 
 
   return (
-    <div dir="rtl" className={`min-h-screen flex font-cairo text-right antialiased selection:bg-amber-300 selection:text-slate-950 ${isDarkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-[#f2f2f7] text-slate-900'}`}>
+    <div className={`min-h-screen flex font-cairo text-start antialiased selection:bg-amber-300 selection:text-slate-950 ${isDarkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-[#f2f2f7] text-slate-900'}`}>
 
       {/* Floating Status Toast */}
       {statusToast && (
@@ -4078,7 +4078,7 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
 
               {/* MODAL: ADD / EDIT SERVICE */}
               {newServiceModalOpen && (
-                <div className="fixed inset-0 z-[140] bg-white/80 backdrop-blur-md flex items-center justify-center p-4 py-6 overflow-y-auto animate-fadeIn text-right">
+                <div className="fixed inset-0 z-[140] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 py-6 overflow-y-auto animate-fadeIn text-start">
                   <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 my-auto">
                     <div className="flex items-center justify-between border-b pb-3">
                       <div>
@@ -6722,7 +6722,7 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
           {/* MODAL: STANDALONE SELF-HOSTING & EXPORT MODAL                          */}
           {/* ===================================================================== */}
           {exportingTenant && (
-            <div className="fixed inset-0 z-[120] bg-white/80 backdrop-blur-md flex items-center justify-center p-4 py-6 overflow-y-auto animate-fadeIn text-right">
+            <div className="fixed inset-0 z-[120] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 py-6 overflow-y-auto animate-fadeIn text-start">
               <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-5 my-auto max-h-[90vh] overflow-y-auto">
                 <div className="flex items-center justify-between border-b pb-3">
                   <div>
@@ -7717,7 +7717,7 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
           {/* SIMULATION MODAL 1: QR TABLE STAND PREVIEW & PRINT                    */}
           {/* ===================================================================== */}
           {showQRStandModal && (
-            <div className="fixed inset-0 z-[130] bg-white/80 backdrop-blur-md flex items-center justify-center p-4 py-6 overflow-y-auto animate-fadeIn text-right">
+            <div className="fixed inset-0 z-[130] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 py-6 overflow-y-auto animate-fadeIn text-start">
               <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 my-auto">
                 <div className="flex items-center justify-between border-b pb-3">
                   <div>
@@ -7798,7 +7798,7 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
           {/* SIMULATION MODAL 2: WHATSAPP ORDER SIMULATOR                          */}
           {/* ===================================================================== */}
           {showWhatsappSimModal && (
-            <div className="fixed inset-0 z-[130] bg-white/80 backdrop-blur-md flex items-center justify-center p-4 py-6 overflow-y-auto animate-fadeIn text-right">
+            <div className="fixed inset-0 z-[130] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 py-6 overflow-y-auto animate-fadeIn text-start">
               <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 my-auto">
                 <div className="flex items-center justify-between border-b pb-3">
                   <div>
@@ -7885,7 +7885,7 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
           {/* AI MODAL 1: AI MENU AUTO-GENERATOR (مولد المنيو الذكي التلقائي)        */}
           {/* ===================================================================== */}
           {showAiMenuModal && (
-            <div className="fixed inset-0 z-[150] bg-white/80 backdrop-blur-md flex items-center justify-center p-4 py-6 overflow-y-auto animate-fadeIn text-right">
+            <div className="fixed inset-0 z-[150] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 py-6 overflow-y-auto animate-fadeIn text-start">
               <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-purple-300/60 space-y-5 my-auto">
                 <div className="flex items-center justify-between border-b pb-3">
                   <div>
@@ -8027,7 +8027,7 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
           {/* AI MODAL 2: AI WHATSAPP RENEWAL BOT (بوت تذكير التجديد بالواتساب)       */}
           {/* ===================================================================== */}
           {showWhatsappModal && whatsappTargetTenant && (
-            <div className="fixed inset-0 z-[150] bg-white/80 backdrop-blur-md flex items-center justify-center p-4 py-6 overflow-y-auto animate-fadeIn text-right">
+            <div className="fixed inset-0 z-[150] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 py-6 overflow-y-auto animate-fadeIn text-start">
               <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-emerald-300/60 space-y-5 my-auto">
                 <div className="flex items-center justify-between border-b pb-3">
                   <div>
@@ -8133,23 +8133,23 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
 
           {/* 💻 Dedicated Modal: Main Site PHP Receiver Script (/api/v1/saas/renew-subscription.php) */}
           {showPhpCodeModal && (
-            <div className="fixed inset-0 z-[9999] bg-white/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-fadeIn text-right">
-              <div className="bg-white text-slate-900 border border-slate-200 border-2 border-indigo-500/40 rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden my-auto animate-in zoom-in-95">
+            <div className="fixed inset-0 z-[9999] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-fadeIn text-start">
+              <div className="bg-white text-slate-900 border-2 border-indigo-500/40 rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden my-auto animate-in zoom-in-95">
                 {/* Modal Header */}
-                <div className="p-5 bg-white/90 border-b border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="p-5 bg-slate-900 border-b border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-indigo-600/30 border border-indigo-500/50 text-indigo-400 flex items-center justify-center font-bold text-lg shadow-inner">
+                    <div className="w-10 h-10 rounded-2xl bg-indigo-600/30 border border-indigo-500/50 text-indigo-300 flex items-center justify-center font-bold text-lg shadow-inner">
                       <FileCode className="w-5 h-5 text-amber-300" />
                     </div>
                     <div>
                       <h3 className="font-black text-base sm:text-lg text-white flex items-center gap-2">
                         كود استقبال التجديد بلغة PHP (Renew Subscription API Receiver)
-                        <span className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold">
+                        <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold">
                           PHP 7.4 - 8.3+
                         </span>
                       </h3>
-                      <p className="text-xs text-slate-600 mt-0.5">
-                        مسار الملف المقترح على سيرفرك: <code className="text-amber-300 font-mono bg-white px-2 py-0.5 rounded">/api/v1/saas/renew-subscription.php</code>
+                      <p className="text-xs text-slate-300 mt-0.5">
+                        مسار الملف المقترح على سيرفرك: <code className="text-amber-300 font-mono bg-slate-800 px-2 py-0.5 rounded">/api/v1/saas/renew-subscription.php</code>
                       </p>
                     </div>
                   </div>
@@ -8193,7 +8193,7 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowPhpCodeModal(false)}
-                      className="p-2 text-slate-600 hover:text-white bg-white hover:bg-slate-700 rounded-xl transition cursor-pointer"
+                      className="p-2 text-slate-200 hover:text-white bg-slate-800 hover:bg-slate-700 rounded-xl transition cursor-pointer"
                     >
                       <X className="w-5 h-5" />
                     </button>
@@ -8487,7 +8487,7 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
           {/* MODAL: MASTER SUPER ADMIN PROFILE (الملف التعريفي للمشرف العام) */}
           {/* ===================================================================== */}
           {showMasterProfileModal && (
-            <div className="fixed inset-0 z-[9999] bg-white/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto animate-fadeIn text-right">
+            <div className="fixed inset-0 z-[9999] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto animate-fadeIn text-start">
               <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 space-y-5 my-auto animate-in zoom-in-95">
                 {/* Header */}
                 <div className="flex items-center justify-between border-b border-slate-100 pb-4">
@@ -8603,7 +8603,7 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
           {/* MODAL: DELETE RESTAURANT CONFIRMATION (حذف مطعم محدد مع بقاء الماستر) */}
           {/* ===================================================================== */}
           {tenantToDelete && (
-            <div className="fixed inset-0 z-[9999] bg-white/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto animate-fadeIn text-right">
+            <div className="fixed inset-0 z-[9999] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto animate-fadeIn text-start">
               <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-indigo-200 space-y-4 my-auto animate-in zoom-in-95">
                 <div className="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-xl mx-auto">
                   <Trash2 className="w-6 h-6" />
@@ -8659,7 +8659,7 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
           {/* MODAL: CONFIRM RESTORE BACKUP (معاينة واسترجاع النسخة الاحتياطية)      */}
           {/* ===================================================================== */}
           {showRestoreModal && restorePreviewData && (
-            <div className="fixed inset-0 z-[9999] bg-white/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto animate-fadeIn text-right">
+            <div className="fixed inset-0 z-[9999] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto animate-fadeIn text-start">
               <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-indigo-200 space-y-4 my-auto animate-in zoom-in-95">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-2">
@@ -9959,7 +9959,7 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setDesignPreviewZoom(prev => Math.max(0.45, parseFloat((prev - 0.05).toFixed(2))))}
-                            className="w-6 h-6 flex items-center justify-center text-slate-800 hover:text-white rounded-lg hover:bg-white font-black text-xs transition cursor-pointer"
+                            className="w-6 h-6 flex items-center justify-center text-slate-800 hover:text-slate-950 rounded-lg hover:bg-slate-200 font-black text-xs transition cursor-pointer"
                             title="تصغير الشاشة (-)"
                           >
                             <Minus className="w-3.5 h-3.5" />
@@ -9975,7 +9975,7 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
                                 className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold transition cursor-pointer ${
                                   Math.abs(designPreviewZoom - preset) < 0.04
                                     ? 'bg-amber-400 text-slate-950 font-black shadow-2xs'
-                                    : 'text-slate-600 hover:text-slate-800 hover:bg-white'
+                                    : 'text-slate-600 hover:text-slate-950 hover:bg-slate-200'
                                 }`}
                               >
                                 {Math.round(preset * 100)}%
@@ -9986,7 +9986,7 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setDesignPreviewZoom(prev => Math.min(1.10, parseFloat((prev + 0.05).toFixed(2))))}
-                            className="w-6 h-6 flex items-center justify-center text-slate-800 hover:text-white rounded-lg hover:bg-white font-black text-xs transition cursor-pointer"
+                            className="w-6 h-6 flex items-center justify-center text-slate-800 hover:text-slate-950 rounded-lg hover:bg-slate-200 font-black text-xs transition cursor-pointer"
                             title="تكبير الشاشة (+)"
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -10014,7 +10014,7 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
                             className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition whitespace-nowrap cursor-pointer ${
                               previewTargetPage === target.id
                                 ? 'bg-amber-400 text-slate-950 font-black'
-                                : 'text-slate-600 hover:text-white hover:bg-white'
+                                : 'text-slate-700 hover:text-slate-950 hover:bg-slate-200'
                             }`}
                           >
                             {target.label}

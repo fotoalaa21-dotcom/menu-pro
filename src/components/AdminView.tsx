@@ -25,6 +25,7 @@ import {
   handleFirestoreError,
   isQuotaExceeded
 } from '../lib/firebase';
+import { clearAllTenantClientStorage } from '../lib/sessionCleanup';
 import { collection, getDocs, doc, deleteDoc, query, where, limit } from 'firebase/firestore';
 import { AdminOverviewSection } from './admin/AdminOverviewSection';
 import { AdminMenuSection } from './admin/AdminMenuSection';
@@ -1012,13 +1013,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
         await deleteDoc(doc(db, 'site_settings', tenantIdStr)).catch(() => {});
       }
 
-      // Clear local session storage
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('owner_logged_in');
-        localStorage.removeItem('owner_store');
-        localStorage.removeItem('owner_phone');
-        localStorage.removeItem('session_user_v1');
-      }
+      await logOutFirebase();
+      clearAllTenantClientStorage();
 
       showAppToast('تم حذف الحساب وبيانات المطعم بنجاح.', 'success');
       if (onNavigateView) {
@@ -2137,8 +2133,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
       {/* 🍞 GLOBAL FLOATING TOAST NOTIFICATION (Fallback if no parent toast provided) */}
       {!showNotification && toastMessage && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[9999] shadow-2xl rounded-2xl bg-white/95 backdrop-blur-md text-white border border-slate-700/80 px-4 sm:px-5 py-3 max-w-[90vw] sm:max-w-md w-auto flex items-center gap-3 animate-in fade-in zoom-in-95 slide-in-from-top-3 duration-200 pointer-events-none select-none transition-all">
-          <div className="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/40">
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[9999] shadow-2xl rounded-2xl bg-white/95 backdrop-blur-md text-slate-900 border border-slate-200 px-4 sm:px-5 py-3 max-w-[90vw] sm:max-w-md w-auto flex items-center gap-3 animate-in fade-in zoom-in-95 slide-in-from-top-3 duration-200 pointer-events-none select-none transition-all">
+          <div className="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-500/40">
             <CheckCircle2 className="w-4 h-4" />
           </div>
           <span className="text-xs sm:text-sm font-black text-slate-900 leading-snug truncate">{toastMessage}</span>
@@ -2172,7 +2168,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
       {/* 🛑 MODAL: انتهى اشتراكك، يرجى التجديد عبر الضغط هنا */}
       {isExpiredModalOpen && (
-        <div className="fixed inset-0 z-[200] bg-white/80 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
+        <div className="fixed inset-0 z-[200] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-2 border-indigo-500/40 text-right space-y-4">
             {/* Header */}
             <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
@@ -2185,7 +2181,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
               <button
                 onClick={() => setIsExpiredModalOpen(false)}
-                className="p-1 text-slate-600 hover:text-slate-600 rounded-xl hover:bg-white transition"
+                className="p-1 text-slate-500 hover:text-slate-900 rounded-xl hover:bg-slate-100 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>

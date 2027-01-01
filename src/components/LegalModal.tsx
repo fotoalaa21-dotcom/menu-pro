@@ -28,7 +28,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
   const isTr = language === 'tr';
 
   return (
-    <div className="fixed inset-0 z-[120] bg-white/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-fadeIn font-cairo dir-rtl">
+    <div className="fixed inset-0 z-[120] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-fadeIn font-cairo">
       <div className="bg-white rounded-3xl w-full max-w-4xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] my-auto">
         
         {/* Header Bar */}

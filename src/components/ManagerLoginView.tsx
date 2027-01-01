@@ -29,8 +29,16 @@ import {
   isVerifiedSuperAdminUser,
   SUPER_ADMIN_EMAIL,
   auth,
+  db,
+  logOutFirebase,
 } from '../lib/firebase';
-import { signInWithEmailAndPassword, User } from 'firebase/auth';
+import {
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  User,
+} from 'firebase/auth';
+import { collection, getDocs, query, where, limit } from 'firebase/firestore';
 import { trackPasswordResetRequested } from '../lib/analytics';
 import { MenuProLogo } from './common/MenuProLogo';
 import {
@@ -56,6 +64,7 @@ interface ManagerLoginViewProps {
     email: string;
     phone: string;
     password?: string;
+    ownerUid?: string;
     plan: string;
     price: number;
     type: 'شهري' | 'سنوي';
@@ -912,98 +921,149 @@ export const ManagerLoginView: React.FC<ManagerLoginViewProps> = ({
         return;
       }
 
-      // 2. Lookup Tenant in SaaS Database & Auto-Detect Restaurant
+      // 2. Authenticate Restaurant Owner strictly via Firebase Auth (never via localStorage plaintext passwords)
       const safeTenantsForLookup = Array.isArray(tenants) ? tenants : [];
-      let currentTenantsList = [...safeTenantsForLookup];
-      try {
-        const stored = localStorage.getItem('saas_tenants_v1');
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            currentTenantsList = parsed;
-          }
+      let loginEmail = cleanInput.includes('@') ? cleanInput : '';
+
+      if (!loginEmail) {
+        const cleanInputUsername = cleanInput.trim();
+        const emailHintTenant = safeTenantsForLookup.find((item) => {
+          const tEmail = (item.email || '').toLowerCase().trim();
+          const tUser = (item.username || '').toLowerCase().trim();
+          const tPhone = (item.phone || '').trim();
+          const tSlug = (item.slug || '').toLowerCase().trim();
+          const tName = (item.name || '').toLowerCase().trim();
+          return (
+            Boolean(tEmail) &&
+            (cleanInputUsername === tUser ||
+              cleanInputUsername === tPhone ||
+              cleanInputUsername === tSlug ||
+              cleanInputUsername === tName)
+          );
+        });
+        if (emailHintTenant?.email) {
+          loginEmail = emailHintTenant.email.toLowerCase().trim();
         }
-      } catch {}
+      }
 
-      const cleanInputUsername = cleanInput.includes('@')
-        ? cleanInput.split('@')[0].trim()
-        : cleanInput;
-
-      const matchedTenant = currentTenantsList.find((item) => {
-        const tEmail = (item.email || '').toLowerCase().trim();
-        const tUser = (item.username || '').toLowerCase().trim();
-        const tPhone = (item.phone || '').trim();
-        const tName = (item.name || '').toLowerCase().trim();
-        const tEmailUsername = tEmail.includes('@') ? tEmail.split('@')[0].trim() : tEmail;
-
-        if (
-          cleanInput === tEmail ||
-          cleanInput === tUser ||
-          cleanInput === tPhone ||
-          cleanInput === tName
-        ) {
-          return true;
-        }
-
-        if (cleanInputUsername && cleanInputUsername.length > 2) {
-          if (cleanInputUsername === tUser || cleanInputUsername === tEmailUsername) {
-            return true;
-          }
-        }
-
-        return false;
-      });
-
-      if (matchedTenant) {
-        const expectedPass = matchedTenant.password;
-        if (!expectedPass || cleanPassword !== expectedPass) {
-          setIsLoading(false);
-          setErrorMsg('اسم المستخدم أو كلمة المرور غير صحيحة.');
-          return;
-        }
-
-        const isApproved =
-          matchedTenant.isApprovedByAdmin === true &&
-          matchedTenant.isAdminPanelEnabled !== false &&
-          !matchedTenant.status?.includes('موقوف');
-
-        if (!isApproved) {
-          setIsLoading(false);
-          setIsPanelBlocked(true);
-          setBlockedTenant(matchedTenant);
-          setErrorMsg('حساب هذا المطعم مسجل، ولكنه بانتظار موافقة وتفعيل الصلاحية من الإدارة.');
-          if (onRequestActivationNotification) {
-            onRequestActivationNotification({
-              name: matchedTenant.name,
-              email: matchedTenant.email || cleanInput,
-              phone: matchedTenant.phone,
-            });
-          }
-          return;
-        }
-
+      if (!loginEmail || !loginEmail.includes('@')) {
         setIsLoading(false);
+        setErrorMsg('يرجى إدخال البريد الإلكتروني المسجل للمطعم لتسجيل الدخول الآمن.');
+        return;
+      }
+
+      let firebaseUser: User | null = null;
+      try {
+        const userCredential = await signInWithEmailAndPassword(auth, loginEmail, cleanPassword);
+        firebaseUser = userCredential?.user || null;
+      } catch (authErr: any) {
+        setIsLoading(false);
+        const code = String(authErr?.code || '');
+        if (code === 'auth/operation-not-allowed') {
+          setErrorMsg('الدخول بالبريد وكلمة المرور غير مفعّل في Firebase Console؛ يرجى استخدام زر Google.');
+        } else if (code === 'auth/too-many-requests') {
+          setErrorMsg('تم إيقاف المحاولات مؤقتاً لكثرة المحاولات الخاطئة. يرجى الانتظار قليلاً أو استخدام "نسيت كلمة المرور؟".');
+        } else {
+          setErrorMsg('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+        }
+        return;
+      }
+
+      if (!firebaseUser) {
+        setIsLoading(false);
+        setErrorMsg('تعذر التحقق من جلسة الدخول. يرجى المحاولة مجدداً.');
+        return;
+      }
+
+      if (isVerifiedSuperAdminUser(firebaseUser)) {
+        setIsLoading(false);
+        setSuccessMsg('أهلاً بك أيها المشرف العام! جاري فتح لوحة إدارة منصة Menu Pro المركزية (SaaS)...');
+        onLoginSuccess(SUPER_ADMIN_EMAIL, 'لوحة التحكم الرئيسية SaaS');
+        return;
+      }
+
+      if (!firebaseUser.emailVerified) {
+        await sendEmailVerification(firebaseUser).catch(() => {});
+        await logOutFirebase();
+        setIsLoading(false);
+        setErrorMsg('يرجى تأكيد بريدك الإلكتروني أولاً. تم إرسال رابط التفعيل إلى بريدك الإلكتروني.');
+        return;
+      }
+
+      // Resolve restaurant ownership from state or Firestore (never trusting localStorage passwords)
+      let matchedTenant =
+        safeTenantsForLookup.find((item) => {
+          const tEmail = (item.email || '').toLowerCase().trim();
+          return (
+            (Boolean(item.ownerUid) && item.ownerUid === firebaseUser!.uid) ||
+            (Boolean(tEmail) && tEmail === loginEmail)
+          );
+        }) || null;
+
+      if (!matchedTenant && db) {
         try {
-          localStorage.removeItem('saas_super_admin');
-          localStorage.removeItem('menupro_is_master');
-        } catch {}
-        setSuccessMsg(`تم تسجيل الدخول إلى لوحة تحكم مطعم: "${matchedTenant.name}" بنجاح!`);
-        onLoginSuccess(emailOrPhone, matchedTenant.name);
+          const byOwnerSnap = await getDocs(
+            query(collection(db, 'tenants'), where('ownerUid', '==', firebaseUser.uid), limit(1))
+          );
+          if (!byOwnerSnap.empty) {
+            matchedTenant = byOwnerSnap.docs[0].data() as SaaSTenant;
+          } else {
+            const byEmailSnap = await getDocs(
+              query(collection(db, 'tenants'), where('email', '==', loginEmail), limit(1))
+            );
+            if (!byEmailSnap.empty) {
+              matchedTenant = byEmailSnap.docs[0].data() as SaaSTenant;
+            }
+          }
+        } catch (fsErr) {
+          console.warn('Tenant ownership lookup warning:', fsErr);
+        }
+      }
+
+      if (!matchedTenant) {
+        setIsLoading(false);
+        setErrorMsg('تم التحقق من حسابك بنجاح، لكنه غير مرتبط بأي مطعم بعد. يمكنك تسجيل مطعمك من تبويب إنشاء حساب.');
+        return;
+      }
+
+      const isApproved =
+        matchedTenant.isApprovedByAdmin === true &&
+        matchedTenant.isAdminPanelEnabled !== false &&
+        !matchedTenant.status?.includes('موقوف');
+
+      if (!isApproved) {
+        setIsLoading(false);
+        setIsPanelBlocked(true);
+        setBlockedTenant(matchedTenant);
+        setErrorMsg('حساب هذا المطعم مسجل، ولكنه بانتظار موافقة وتفعيل الصلاحية من الإدارة.');
+        if (onRequestActivationNotification) {
+          onRequestActivationNotification({
+            name: matchedTenant.name,
+            email: matchedTenant.email || loginEmail,
+            phone: matchedTenant.phone,
+          });
+        }
         return;
       }
 
       setIsLoading(false);
-      setErrorMsg('اسم المستخدم أو كلمة المرور غير صحيحة.');
+      try {
+        localStorage.removeItem('saas_super_admin');
+        localStorage.removeItem('menupro_is_master');
+      } catch {}
+      setSuccessMsg(`تم تسجيل الدخول إلى لوحة تحكم مطعم: "${matchedTenant.name}" بنجاح!`);
+      onLoginSuccess(loginEmail, matchedTenant.name);
+      return;
     } catch {
       setIsLoading(false);
-      setErrorMsg('اسم المستخدم أو كلمة المرور غير صحيحة.');
+      setErrorMsg('تعذر تسجيل الدخول. يرجى التحقق من البيانات والمحاولة مجدداً.');
     }
   };
 
   // -------------------------------------------------------------
-  // Sign Up Submit Handler (Preserved)
+  // Sign Up Submit Handler (Firebase Auth + Email Verification)
   // -------------------------------------------------------------
-  const handleSignUpSubmit = (e: React.FormEvent) => {
+  const handleSignUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
@@ -1024,13 +1084,36 @@ export const ManagerLoginView: React.FC<ManagerLoginViewProps> = ({
       return;
     }
 
-    if (!cleanPass || cleanPass.length < 4) {
-      setErrorMsg('يرجى تعيين كلمة مرور مكونة من 4 أحرف أو أرقام على الأقل');
+    if (!cleanPass || cleanPass.length < 6) {
+      setErrorMsg('يرجى تعيين كلمة مرور مكونة من 6 أحرف أو أرقام على الأقل');
       return;
     }
 
     if (cleanPass !== cleanConfirmPass) {
       setErrorMsg('كلمة المرور وتأكيد كلمة المرور غير متطابقين.');
+      return;
+    }
+
+    setIsLoading(true);
+    let createdUid = '';
+    try {
+      const userCred = await createUserWithEmailAndPassword(auth, cleanEmail, cleanPass);
+      createdUid = userCred.user.uid;
+      await sendEmailVerification(userCred.user).catch(() => {});
+      // Require email verification before allowing TenantAdminAuthGate access
+      await logOutFirebase();
+    } catch (authErr: any) {
+      setIsLoading(false);
+      const code = String(authErr?.code || '');
+      if (code === 'auth/email-already-in-use') {
+        setErrorMsg('هذا البريد الإلكتروني مسجل مسبقاً. انتقل إلى تسجيل الدخول أو استعد كلمة المرور.');
+      } else if (code === 'auth/weak-password') {
+        setErrorMsg('كلمة المرور ضعيفة جداً؛ يرجى اختيار كلمة مرور من 6 أحرف على الأقل.');
+      } else if (code === 'auth/invalid-email') {
+        setErrorMsg('صيغة البريد الإلكتروني غير صالحة.');
+      } else {
+        setErrorMsg('تعذر إنشاء الحساب في خدمة التوثيق حالياً. حاول مرة أخرى.');
+      }
       return;
     }
 
@@ -1070,7 +1153,7 @@ export const ManagerLoginView: React.FC<ManagerLoginViewProps> = ({
       name: cleanStore,
       email: cleanEmail,
       phone: cleanPhone || '05550000000',
-      password: cleanPass,
+      ownerUid: createdUid,
       plan: planTitle,
       price: planPrice,
       type: planType,
@@ -1084,40 +1167,19 @@ export const ManagerLoginView: React.FC<ManagerLoginViewProps> = ({
 
     if (onRegisterSuccess) {
       onRegisterSuccess(newTenantData);
-      setSuccessMsg(`تم تسجيل مطعم (${cleanStore}) بنجاح! جاري تحويلك...`);
-      setTimeout(() => {
-        onLoginSuccess(cleanEmail, cleanStore);
-      }, 1000);
     } else if (onNavigateToRegister) {
       onNavigateToRegister();
-    } else {
-      try {
-        const stored = localStorage.getItem('saas_tenants_v1');
-        const tenantsList = stored ? JSON.parse(stored) : [];
-        const newTenantRecord: SaaSTenant = {
-          id: Date.now(),
-          name: cleanStore,
-          username: cleanEmail.split('@')[0],
-          email: cleanEmail,
-          phone: cleanPhone,
-          plan: newTenantData.plan,
-          price: newTenantData.price,
-          type: newTenantData.type,
-          status: 'نشط ومفعل',
-          isApprovedByAdmin: true,
-          isAdminPanelEnabled: true,
-          expiry: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
-          createdAt: new Date().toISOString(),
-          password: cleanPass,
-        };
-        tenantsList.unshift(newTenantRecord);
-        localStorage.setItem('saas_tenants_v1', JSON.stringify(tenantsList));
-      } catch {}
-      setSuccessMsg(`تم إنشاء حساب (${cleanStore}) بنجاح!`);
-      setTimeout(() => {
-        onLoginSuccess(cleanEmail, cleanStore);
-      }, 1000);
     }
+
+    setIsLoading(false);
+    setEmailOrPhone(cleanEmail);
+    setPassword('');
+    setRegPassword('');
+    setRegConfirmPassword('');
+    setAuthMode('signin');
+    setSuccessMsg(
+      `تم إنشاء حساب مطعم (${cleanStore}) وإرسال رابط تأكيد البريد الإلكتروني إلى (${cleanEmail}). يرجى تأكيد بريدك ثم تسجيل الدخول.`
+    );
   };
 
   const handleClose = () => {

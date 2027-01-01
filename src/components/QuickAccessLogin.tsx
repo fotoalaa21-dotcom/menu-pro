@@ -434,7 +434,6 @@ export const QuickAccessLogin: React.FC<QuickAccessLoginProps> = ({
 
   return (
     <div
-      dir="rtl"
       className="w-full min-h-[100dvh] bg-gradient-to-b from-[#3a1858] via-[#5A2D82] to-[#312e81] text-white px-5 py-8 sm:py-10 flex flex-col items-center justify-center relative overflow-x-clip font-cairo antialiased selection:bg-[#f59e0b] selection:text-[#0f172a]"
     >
       {/* Escape Hatch Button */}

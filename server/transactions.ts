@@ -487,9 +487,20 @@ export async function applySubscriptionUpdateTransactional(
       .toISOString()
       .split("T")[0];
 
+    const rawPlanStr = String(plan || "").trim();
+    const rawPlanLower = rawPlanStr.toLowerCase();
+    const isCycleOnly = rawPlanLower === "monthly" || rawPlanLower === "yearly" || rawPlanLower === "";
+    const resolvedBillingCycle: "monthly" | "yearly" = rawPlanLower.includes("year") ? "yearly" : "monthly";
+    const existingTier =
+      existingTenant.planType ||
+      (existingTenant.plan && !["monthly", "yearly"].includes(String(existingTenant.plan).toLowerCase()) ? existingTenant.plan : "");
+    const resolvedPlanTier = !isCycleOnly ? rawPlanStr : (existingTier || "");
+
     const subFields = {
       isSubscriptionActive: true,
-      subscriptionPlan: plan.toLowerCase().includes("year") ? "yearly" : "monthly",
+      billingCycle: resolvedBillingCycle,
+      subscriptionPlan: resolvedPlanTier || resolvedBillingCycle,
+      ...(resolvedPlanTier ? { planType: resolvedPlanTier } : {}),
       subscriptionEndDate: newExpiryDate,
       subscriptionStatus: "active",
       expiry: newExpiryDate,

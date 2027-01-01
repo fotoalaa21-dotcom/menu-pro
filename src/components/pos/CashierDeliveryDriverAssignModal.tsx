@@ -72,7 +72,7 @@ ${order.notes ? `ملاحظات: ${order.notes}` : ''}`;
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-white/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 font-cairo dir-rtl animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 font-cairo animate-in fade-in duration-200">
       
       {/* Modal Container */}
       <div 

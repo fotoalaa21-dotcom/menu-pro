@@ -1018,7 +1018,7 @@ export const WaiterView: React.FC<WaiterViewProps> = ({
 
       {/* WAITER ORDER MODAL */}
       {selectedTableModal && (
-        <div className="fixed inset-0 z-50 bg-white/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 dir-rtl animate-fadeIn font-cairo">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 animate-fadeIn font-cairo">
           <div className={`border rounded-3xl max-w-5xl w-full h-[92vh] max-h-[850px] p-3 sm:p-5 shadow-2xl flex flex-col justify-between overflow-hidden transition-colors ${
             theme === 'light' ? 'bg-white border-slate-200 text-slate-900' : 'bg-white border-slate-800 text-slate-900'
           }`}>
@@ -1429,7 +1429,7 @@ export const WaiterView: React.FC<WaiterViewProps> = ({
 
       {/* WAITER PAYMENT & BILL CLOSING MODAL */}
       {payingOrder && (
-        <div className="fixed inset-0 z-50 bg-white/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 dir-rtl animate-fadeIn">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-fadeIn">
           <div className={`border rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4 transition-colors ${
             theme === 'light' ? 'bg-white border-slate-200 text-slate-900' : 'bg-white border-slate-800 text-slate-900'
           }`}>

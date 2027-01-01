@@ -53,10 +53,6 @@ interface ModalsProps {
     isDirectPurchase?: boolean;
   }) => void;
 
-  // Manager/Owner Login Modal
-  isOwnerLoginModalOpen?: boolean;
-  onCloseOwnerLoginModal?: () => void;
-  onOwnerLoginSuccess?: (phone: string, storeName: string) => void;
   siteSettings?: SiteSettings;
   tenants?: SaaSTenant[];
   restaurantId?: string | number;
@@ -81,9 +77,6 @@ export const Modals: React.FC<ModalsProps> = ({
   isRegisterModalOpen,
   onCloseRegisterModal,
   onRegisterTenant,
-  isOwnerLoginModalOpen,
-  onCloseOwnerLoginModal,
-  onOwnerLoginSuccess,
   siteSettings,
   tenants = [],
   restaurantId = '1',
@@ -132,12 +125,6 @@ export const Modals: React.FC<ModalsProps> = ({
   const [regSubscriptionChoice, setRegSubscriptionChoice] = useState<'trial' | 'monthly' | 'yearly'>('trial');
   const [regLanguages, setRegLanguages] = useState<string[]>(['العربية']);
   const [regError, setRegError] = useState('');
-
-  // Manager/Owner Login state
-  const defaultStoreName = siteSettings?.brandName || (tenants.length > 0 ? tenants[0].name : 'مطعم النخبة');
-  const [ownerPhone, setOwnerPhone] = useState('');
-  const [ownerPasscode, setOwnerPasscode] = useState('');
-  const [ownerStore, setOwnerStore] = useState(defaultStoreName);
 
   const handleGenerateAIImage = () => {
     if (!itemName) return;
@@ -278,7 +265,7 @@ export const Modals: React.FC<ModalsProps> = ({
 
       {/* 2. PRINTABLE QR STAND A5 TEMPLATE MODAL */}
       {isQRModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-white/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 py-6 pb-36 sm:pb-8 overflow-y-auto animate-fadeIn">
+        <div className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 py-6 pb-36 sm:pb-8 overflow-y-auto animate-fadeIn">
           <div className="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4 text-center border border-slate-200 max-h-[88vh] overflow-y-auto my-auto">
             <div className="flex justify-between items-center border-b pb-2">
               <h3 className="font-extrabold text-slate-800 text-xs sm:text-sm">ستاند باركود الطاولة (Table QR Stand)</h3>
@@ -347,7 +334,7 @@ export const Modals: React.FC<ModalsProps> = ({
 
       {/* 4. ADD NEW CATEGORY MODAL */}
       {isCategoryModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-white/80 backdrop-blur-sm flex items-center justify-center p-4 py-6 pb-36 sm:pb-8 overflow-y-auto animate-fadeIn">
+        <div className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 py-6 pb-36 sm:pb-8 overflow-y-auto animate-fadeIn">
           <div className="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[88vh] overflow-y-auto my-auto">
             <h3 className="font-bold text-slate-800 text-base border-b pb-2">إضافة قسم جديد للمنيو</h3>
             <div className="space-y-3 text-xs">
@@ -384,7 +371,7 @@ export const Modals: React.FC<ModalsProps> = ({
 
       {/* 5. EDIT SAAS TENANT MODAL */}
       {editingTenant && (
-        <div className="fixed inset-0 z-[100] bg-white/80 backdrop-blur-sm flex items-center justify-center p-4 py-6 pb-36 sm:pb-8 overflow-y-auto animate-fadeIn">
+        <div className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 py-6 pb-36 sm:pb-8 overflow-y-auto animate-fadeIn">
           <div className="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4 text-right max-h-[88vh] overflow-y-auto my-auto">
             <h3 className="font-bold text-slate-800 text-base border-b pb-2 flex items-center gap-2">
               <Pencil className="w-4 h-4 text-orange-600" /> تعديل بيانات العميل وكلمة المرور (SaaS Master)
@@ -584,8 +571,8 @@ export const Modals: React.FC<ModalsProps> = ({
 
       {/* 6. NEW RESTAURANT REGISTRATION MODAL (تسجيل مطعم جديد للمشتري) */}
       {isRegisterModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-white/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-fadeIn">
-          <div className="bg-[#160e29] border border-white/15 text-white rounded-3xl max-w-xl w-full p-5 sm:p-7 shadow-2xl space-y-4 text-right max-h-[92vh] overflow-y-auto my-auto relative">
+        <div className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-fadeIn">
+          <div className="bg-[#160e29] border border-white/15 text-white rounded-3xl max-w-xl w-full p-5 sm:p-7 shadow-2xl space-y-4 text-start max-h-[92vh] overflow-y-auto my-auto relative">
             
             {/* Top decorative gradient line */}
             <div className="absolute top-0 right-0 left-0 h-1.5 bg-gradient-to-r from-amber-400 via-purple-500 to-indigo-500 rounded-t-3xl" />
@@ -598,12 +585,12 @@ export const Modals: React.FC<ModalsProps> = ({
                 </div>
                 <div>
                   <h3 className="font-black text-white text-base sm:text-lg">تسجيل مطعم جديد في Menu Pro</h3>
-                  <p className="text-[11px] text-slate-800">امتلك نظامك الخاص بلمسة واحدة: اختر تجربة مجانية أو اشتراك مباشر</p>
+                  <p className="text-[11px] text-slate-300">امتلك نظامك الخاص بلمسة واحدة: اختر تجربة مجانية أو اشتراك مباشر</p>
                 </div>
               </div>
               <button 
                 onClick={onCloseRegisterModal} 
-                className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-slate-800 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0"
+                className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -890,7 +877,7 @@ export const Modals: React.FC<ModalsProps> = ({
               <button 
                 type="button"
                 onClick={onCloseRegisterModal} 
-                className="flex-1 bg-white/10 hover:bg-white/15 text-slate-800 hover:text-white text-xs font-bold py-3 rounded-xl transition cursor-pointer"
+                className="flex-1 bg-white/10 hover:bg-white/15 text-slate-200 hover:text-white text-xs font-bold py-3 rounded-xl transition cursor-pointer"
               >
                 إلغاء
               </button>
@@ -965,108 +952,6 @@ export const Modals: React.FC<ModalsProps> = ({
               </button>
             </div>
 
-          </div>
-        </div>
-      )}
-
-      {/* Owner / Manager Dedicated Login Modal */}
-      {isOwnerLoginModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-white/80 backdrop-blur-sm flex items-center justify-center p-4 py-6 pb-36 sm:pb-8 overflow-y-auto animate-fadeIn">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 text-right border border-slate-100 relative overflow-hidden max-h-[88vh] overflow-y-auto my-auto">
-            {/* Top decorative gradient bar */}
-            <div className="absolute top-0 right-0 left-0 h-2 bg-gradient-to-r from-indigo-600 via-amber-500 to-emerald-500" />
-
-            <div className="flex justify-between items-center border-b pb-3 pt-1">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-amber-300 flex items-center justify-center font-black shadow-md shadow-indigo-200">
-                  <Store className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-slate-900 text-base flex items-center gap-1.5">
-                    <span>تسجيل دخول صاحب المطعم / المدير</span>
-                    <span className="text-[10px] bg-amber-100 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full font-bold">خاص بالتجار</span>
-                  </h3>
-                  <p className="text-[11px] text-slate-500">ادخل لرقم هاتفك أو رمز الأمان للوصول لإدارة منيوك ومبيعاتك</p>
-                </div>
-              </div>
-              <button 
-                onClick={onCloseOwnerLoginModal} 
-                className="w-8 h-8 rounded-full bg-white hover:bg-slate-200 text-slate-500 flex items-center justify-center transition"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3.5 text-xs">
-              <div>
-                <label className="block font-bold mb-1 text-slate-700">اختيار المتجر / المنيو الخاص بك:</label>
-                <select
-                  value={ownerStore}
-                  onChange={(e) => setOwnerStore(e.target.value)}
-                  className="w-full p-3 border border-slate-200 rounded-xl font-bold bg-white focus:bg-white focus:border-indigo-500 outline-none cursor-pointer"
-                >
-                  {tenants.length > 0 ? (
-                    tenants.map(t => (
-                      <option key={t.id} value={t.name}>{t.name} ({t.businessType === 'retail_store' ? 'متجر مصغر' : 'مطعم وكافيه'})</option>
-                    ))
-                  ) : (
-                    <>
-                      <option value={siteSettings?.brandName || 'مطعم النخبة'}>{siteSettings?.brandName || 'مطعم النخبة'}</option>
-                      <option value="كافيه ومحمصة الأصيل">كافيه ومحمصة الأصيل</option>
-                      <option value="شاورما وبرجر الشام">شاورما وبرجر الشام</option>
-                    </>
-                  )}
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-bold mb-1 text-slate-700">رقم الهاتف المسجل للعميل:</label>
-                <div className="relative">
-                  <input 
-                    type="text" 
-                    value={ownerPhone}
-                    onChange={(e) => setOwnerPhone(e.target.value)}
-                    placeholder="مثال: 05551234567" 
-                    className="w-full p-3 border border-slate-200 rounded-xl font-bold bg-white focus:bg-white focus:border-indigo-500 outline-none text-left dir-ltr pl-3"
-                  />
-                  <span className="absolute left-3 top-3 text-slate-600 font-mono text-xs">📞</span>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold mb-1 text-slate-700">كلمة المرور / رمز PIN الخاص باللوحة:</label>
-                <input 
-                  type="password" 
-                  value={ownerPasscode}
-                  onChange={(e) => setOwnerPasscode(e.target.value)}
-                  placeholder="••••••••" 
-                  className="w-full p-3 border border-slate-200 rounded-xl font-bold bg-white focus:bg-white focus:border-indigo-500 outline-none text-left dir-ltr"
-                />
-              </div>
-
-              <div className="bg-amber-50 p-3 rounded-2xl border border-amber-200/80 text-[11px] text-amber-900 space-y-1">
-                <span className="font-bold block flex items-center gap-1 text-amber-950">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-600" /> الدخول المباشر السريع:
-                </span>
-                <p className="text-amber-800">
-                  إذا كنت ترغب بالدخول فوراً للوحة التحكم للبدء بتعديل الأصناف والأسعار، اضغط على زر "دخول مباشر كصاحب مطعم".
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-2 border-t pt-3 pb-1">
-              <button 
-                onClick={() => {
-                  if (onOwnerLoginSuccess) {
-                    onOwnerLoginSuccess(ownerPhone, ownerStore);
-                  }
-                  if (onCloseOwnerLoginModal) onCloseOwnerLoginModal();
-                }} 
-                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs py-3.5 rounded-xl shadow-lg shadow-indigo-100 flex items-center justify-center gap-2 transition cursor-pointer"
-              >
-                <span>تسجيل الدخول وإدارة المتجر 🔑</span>
-              </button>
-            </div>
           </div>
         </div>
       )}

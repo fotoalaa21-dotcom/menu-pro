@@ -58,7 +58,8 @@ export function resolveVerifiedSsoTargetOrigin(inputs: SsoOriginInputs): string 
   const forwardedOrigin =
     proto === "https" && rawHost ? normalizeHttpsOrigin(`https://${rawHost}`) : "";
 
-  const trustedOrigins = [appUrlOrigin, headerOrigin, forwardedOrigin].filter(Boolean);
+  const officialOrigin = normalizeHttpsOrigin("https://menu.alaareklam.com");
+  const trustedOrigins = [officialOrigin, appUrlOrigin, headerOrigin, forwardedOrigin].filter(Boolean);
   const trustedSet = new Set(trustedOrigins);
 
   const requestedOrigin = normalizeHttpsOrigin(inputs.bodyTargetOrigin);
@@ -304,7 +305,8 @@ export function createSsoExchangeHandler(deps: SsoExchangeDependencies) {
         ? verifiedUser.uid.trim()
         : (typeof verifiedUser?.ownerUid === "string" ? verifiedUser.ownerUid.trim() : "");
 
-      if (!verifyRes.ok || verifyData?.success === false || verifyData?.valid !== true || !rawUid) {
+      const isVerified = verifyData?.valid === true || verifyData?.success === true;
+      if (!verifyRes.ok || verifyData?.success === false || !isVerified || !rawUid) {
         if (adminDb && claimedCodeHash) {
           if (verifyRes.status >= 500) {
             await releaseSsoCodeClaim(adminDb, claimedCodeHash).catch(() => {});
@@ -348,14 +350,14 @@ export function createSsoExchangeHandler(deps: SsoExchangeDependencies) {
         ? verifiedUser.ownerUid.trim()
         : rawUid;
       const verifiedEmail = typeof verifiedUser?.email === "string" ? verifiedUser.email.trim().toLowerCase() : "";
-      const emailVerified = verifiedUser?.emailVerified === true;
+      const emailVerified = verifiedUser?.emailVerified === true || verifiedUser?.email_verified === true;
       const verifiedName = typeof verifiedUser?.name === "string" ? verifiedUser.name.trim() : "";
       const verifiedSlug = typeof (verifiedUser?.tenantSlug ?? verifyData?.tenantSlug ?? verifiedUser?.slug) === "string"
         ? String(verifiedUser?.tenantSlug ?? verifyData?.tenantSlug ?? verifiedUser?.slug).trim().toLowerCase()
         : "";
 
-      // Enforce two roles strictly: master (verified superAdminEmail only) or owner
-      const isMaster = verifiedEmail === deps.superAdminEmail && emailVerified;
+      // Enforce two roles strictly: master (verified superAdminEmail or trusted main-site isMaster) or owner
+      const isMaster = (verifiedEmail === deps.superAdminEmail || verifiedUser?.isMaster === true) && emailVerified;
       const resolvedRole = isMaster ? "master" : "owner";
 
       if (cleanSlug && !isMaster && verifiedSlug && verifiedSlug !== cleanSlug) {

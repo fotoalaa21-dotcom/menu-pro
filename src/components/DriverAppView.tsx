@@ -7,7 +7,17 @@ import {
   Smartphone, ShieldCheck, ChevronRight
 } from 'lucide-react';
 import { soundEngine } from '../lib/soundEffects';
-import { db, auth, isVerifiedSuperAdminUser, safeUpdateDoc, handleFirestoreError, isQuotaExceeded } from '../lib/firebase';
+import {
+  db,
+  auth,
+  isVerifiedSuperAdminUser,
+  safeUpdateDoc,
+  handleFirestoreError,
+  isQuotaExceeded,
+  signInWithSsoCustomToken,
+  logOutFirebase,
+} from '../lib/firebase';
+import { clearAllTenantClientStorage } from '../lib/sessionCleanup';
 import { updateOrderStatusWithTransaction } from '../lib/firestoreTransactions';
 import { onAuthStateChanged } from 'firebase/auth';
 import { collection, onSnapshot, doc, query, where, limit } from 'firebase/firestore';
@@ -36,7 +46,7 @@ export const DriverAppView: React.FC<DriverAppViewProps> = ({
   initialDriverId,
   onBackToMain,
 }) => {
-  // Read driverId directly from URL if available
+  // Restore driverId from URL, prop, or authenticated driver storage — never blindly hijack drivers[0]
   const [selectedDriverId, setSelectedDriverId] = useState<number>(() => {
     try {
       if (typeof window !== 'undefined') {
@@ -46,11 +56,39 @@ export const DriverAppView: React.FC<DriverAppViewProps> = ({
           const parsed = Number(urlDriverId);
           if (!isNaN(parsed) && parsed > 0) return parsed;
         }
+        const savedRaw = localStorage.getItem('menupro_driver_auth');
+        if (savedRaw) {
+          const saved = JSON.parse(savedRaw);
+          if (saved?.driverId && Number(saved.driverId) > 0) {
+            return Number(saved.driverId);
+          }
+        }
       }
     } catch {}
     if (initialDriverId) return initialDriverId;
-    if (drivers.length > 0) return drivers[0].id;
-    return 1;
+    return 0;
+  });
+  const [authenticatedDriverMeta, setAuthenticatedDriverMeta] = useState<{
+    id: number;
+    name: string;
+    username?: string;
+  } | null>(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const savedRaw = localStorage.getItem('menupro_driver_auth');
+        if (savedRaw) {
+          const parsed = JSON.parse(savedRaw);
+          if (parsed?.driverId && parsed?.username) {
+            return {
+              id: Number(parsed.driverId),
+              name: String(parsed.username),
+              username: String(parsed.staffUsername || parsed.username),
+            };
+          }
+        }
+      }
+    } catch {}
+    return null;
   });
 
   // Keep live orders synced via Firestore listener
@@ -123,14 +161,25 @@ export const DriverAppView: React.FC<DriverAppViewProps> = ({
     }
   }, [propOrders]);
 
-  const activeDriver = drivers.find(d => d.id === selectedDriverId) || drivers[0] || {
-    id: selectedDriverId || 1,
-    name: 'سائق التوصيل',
-    phone: '+90 555 000 0000',
-    vehicle: 'دراجة نارية',
-    status: 'نشط ومتاح' as const,
-    deliveredOrdersCount: 0
-  };
+  const activeDriver =
+    drivers.find((d) => d.id === selectedDriverId) ||
+    (authenticatedDriverMeta
+      ? drivers.find(
+          (d) =>
+            (authenticatedDriverMeta.id && d.id === authenticatedDriverMeta.id) ||
+            (authenticatedDriverMeta.username &&
+              (d.username?.toLowerCase() === authenticatedDriverMeta.username.toLowerCase() ||
+                d.name.toLowerCase() === authenticatedDriverMeta.name.toLowerCase()))
+        )
+      : undefined) || {
+      id: selectedDriverId || authenticatedDriverMeta?.id || 0,
+      name: authenticatedDriverMeta?.name || 'سائق التوصيل',
+      username: authenticatedDriverMeta?.username,
+      phone: '',
+      vehicle: 'دراجة نارية',
+      status: 'نشط ومتاح' as const,
+      deliveredOrdersCount: 0,
+    };
 
   // Keep URL param synchronized when changing driver
   const handleSelectDriver = (id: number) => {
@@ -278,60 +327,175 @@ export const DriverAppView: React.FC<DriverAppViewProps> = ({
     }
   };
 
-  // Driver Login & PIN authentication states - Default to logged-out for isolation
+  // Driver Login & PIN authentication states - verified against Firebase Auth + server endpoints
   const [isDriverLoggedIn, setIsDriverLoggedIn] = useState<boolean>(() => {
     try {
       if (typeof window !== 'undefined') {
         const saved = localStorage.getItem('menupro_driver_auth');
-        if (saved) return true;
+        if (saved && auth.currentUser) return true;
       }
     } catch {}
     return false;
   });
+  const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
   const [loginUsernameInput, setLoginUsernameInput] = useState<string>('');
   const [loginPinInput, setLoginPinInput] = useState<string>('');
   const [loginError, setLoginError] = useState<string | null>(null);
 
-  const handleDriverLogin = (bypassUsername?: string) => {
+  // Restore exact authenticated driver session on mount / Firebase Auth reload without falling back to drivers[0]
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      if (!user) {
+        setIsDriverLoggedIn(false);
+        return;
+      }
+      try {
+        const savedRaw = localStorage.getItem('menupro_driver_auth');
+        if (!savedRaw) return;
+        const saved = JSON.parse(savedRaw);
+        const savedId = Number(saved?.driverId || 0);
+        const savedName = String(saved?.username || '').trim().toLowerCase();
+        const savedStaffUser = String(saved?.staffUsername || '').trim().toLowerCase();
+
+        const matched =
+          (savedId > 0 ? drivers.find((d) => d.id === savedId) : undefined) ||
+          (savedStaffUser
+            ? drivers.find(
+                (d) =>
+                  d.username?.toLowerCase().trim() === savedStaffUser ||
+                  d.name.toLowerCase().trim() === savedStaffUser
+              )
+            : undefined) ||
+          (savedName ? drivers.find((d) => d.name.toLowerCase().trim() === savedName) : undefined);
+
+        if (matched) {
+          setSelectedDriverId(matched.id);
+          setAuthenticatedDriverMeta({ id: matched.id, name: matched.name, username: matched.username });
+          setIsDriverLoggedIn(true);
+        } else if (savedId > 0 || savedName) {
+          if (savedId > 0) setSelectedDriverId(savedId);
+          setAuthenticatedDriverMeta({
+            id: savedId,
+            name: String(saved?.username || 'سائق التوصيل'),
+            username: savedStaffUser || undefined,
+          });
+          setIsDriverLoggedIn(true);
+        }
+      } catch {}
+    });
+    return () => unsub();
+  }, [drivers]);
+
+  const handleDriverLogin = async (bypassUsername?: string) => {
     setLoginError(null);
 
     const cleanUser = (bypassUsername || loginUsernameInput).trim().toLowerCase();
     const cleanPin = loginPinInput.trim();
+    const targetSlug = (slug || siteSettings?.slug || '').toString().trim().toLowerCase();
 
     if (!cleanPin) {
       setLoginError('يرجى إدخال رمز الدخول (PIN) الخاص بالكابتن.');
       return;
     }
 
-    const foundDriver = drivers.find(d => {
-      const nameMatch = d.name.toLowerCase().trim().includes(cleanUser) || d.name.toLowerCase().trim() === cleanUser;
-      const usernameMatch = d.username ? d.username.toLowerCase().trim() === cleanUser : false;
-      const phoneMatch = d.phone ? (cleanUser.replace(/\D/g, '').length > 0 && d.phone.replace(/\D/g, '').includes(cleanUser.replace(/\D/g, ''))) || d.phone.includes(cleanUser) : false;
-
-      const userMatched = !cleanUser || nameMatch || usernameMatch || phoneMatch;
-      const driverPin = String(d.pin || d.password || '').trim();
-      const pinMatched = driverPin.length > 0 && cleanPin === driverPin;
-
-      return userMatched && pinMatched;
-    });
-
-    if (foundDriver) {
-      setSelectedDriverId(foundDriver.id);
-      setIsDriverLoggedIn(true);
-      try {
-        localStorage.setItem('menupro_driver_auth', JSON.stringify({ driverId: foundDriver.id, username: foundDriver.name }));
-      } catch {}
+    if (!targetSlug) {
+      setLoginError('تعذر تحديد معرّف المطعم للتحقق من جلسة السائق.');
       return;
     }
 
-    setLoginError('بيانات الدخول غير صحيحة أو لم يتم تعيين رمز دخول لهذا السائق من لوحة التحكم.');
+    setIsLoggingIn(true);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+    try {
+      let authData: any = null;
+      let authOk = false;
+
+      if (cleanUser) {
+        const res = await fetch('/api/staff/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            slug: targetSlug,
+            username: cleanUser,
+            password: cleanPin,
+          }),
+          signal: controller.signal,
+        });
+        authData = await res.json().catch(() => null);
+        authOk = Boolean(res.ok && authData?.success && typeof authData?.customToken === 'string');
+      }
+
+      if (!authOk && !cleanUser) {
+        const res = await fetch('/api/auth/pin-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slug: targetSlug, pin: cleanPin }),
+          signal: controller.signal,
+        });
+        authData = await res.json().catch(() => null);
+        authOk = Boolean(res.ok && authData?.success && typeof authData?.customToken === 'string');
+      }
+
+      if (!authOk || !authData?.customToken) {
+        setLoginError(authData?.error || 'بيانات الدخول غير صحيحة أو لم يتم تعيين رمز دخول لهذا السائق.');
+        return;
+      }
+
+      const signInRes = await signInWithSsoCustomToken(authData.customToken);
+      if (signInRes.error || !signInRes.user) {
+        setLoginError(signInRes.error || 'تعذر توثيق جلسة السائق الآمنة.');
+        return;
+      }
+
+      const serverStaffId = String(authData?.staff?.id || '').replace(/^driver-/, '');
+      const serverStaffName = String(authData?.staff?.name || authData?.staffName || '').trim();
+      const serverStaffUsername = String(authData?.staff?.username || authData?.staffUsername || cleanUser).trim().toLowerCase();
+
+      const matchedDriver = drivers.find((d) => {
+        if (serverStaffId && String(d.id) === serverStaffId) return true;
+        if (serverStaffUsername && d.username?.toLowerCase().trim() === serverStaffUsername) return true;
+        if (serverStaffUsername && d.phone?.trim().toLowerCase() === serverStaffUsername) return true;
+        if (serverStaffName && d.name.toLowerCase().trim() === serverStaffName.toLowerCase()) return true;
+        return false;
+      });
+
+      const resolvedDriverId = matchedDriver?.id || (Number(serverStaffId) > 0 ? Number(serverStaffId) : 0);
+      const resolvedDriverName = matchedDriver?.name || serverStaffName || cleanUser || 'سائق التوصيل';
+
+      setSelectedDriverId(resolvedDriverId);
+      setAuthenticatedDriverMeta({
+        id: resolvedDriverId,
+        name: resolvedDriverName,
+        username: matchedDriver?.username || serverStaffUsername || undefined,
+      });
+      setIsDriverLoggedIn(true);
+      try {
+        localStorage.setItem(
+          'menupro_driver_auth',
+          JSON.stringify({
+            driverId: resolvedDriverId,
+            username: resolvedDriverName,
+            staffUsername: matchedDriver?.username || serverStaffUsername || undefined,
+            slug: targetSlug,
+          })
+        );
+      } catch {}
+    } catch {
+      setLoginError('تعذر الاتصال بخادم التوثيق. يرجى التحقق من الاتصال والمحاولة مجدداً.');
+    } finally {
+      window.clearTimeout(timeoutId);
+      setIsLoggingIn(false);
+    }
   };
 
-  const handleDriverLogout = () => {
+  const handleDriverLogout = async () => {
     setIsDriverLoggedIn(false);
-    try {
-      localStorage.removeItem('menupro_driver_auth');
-    } catch {}
+    setAuthenticatedDriverMeta(null);
+    setSelectedDriverId(0);
+    setLiveOrders([]);
+    setLoginPinInput('');
+    await logOutFirebase();
+    clearAllTenantClientStorage();
   };
 
   const brandName = siteSettings.restaurantName || siteSettings.brandName || 'المطعم';
@@ -463,10 +627,11 @@ export const DriverAppView: React.FC<DriverAppViewProps> = ({
             {/* Glowing Action Button */}
             <button
               type="submit"
-              className="w-full py-4 px-6 bg-gradient-to-r from-purple-600 via-indigo-600 to-amber-500 hover:from-purple-500 hover:to-amber-400 active:scale-98 text-white font-black text-base rounded-2xl shadow-2xl shadow-purple-600/40 border border-white/20 transition cursor-pointer flex items-center justify-center gap-2 mt-3"
+              disabled={isLoggingIn}
+              className="w-full py-4 px-6 bg-gradient-to-r from-purple-600 via-indigo-600 to-amber-500 hover:from-purple-500 hover:to-amber-400 active:scale-98 disabled:opacity-60 text-white font-black text-base rounded-2xl shadow-2xl shadow-purple-600/40 border border-white/20 transition cursor-pointer flex items-center justify-center gap-2 mt-3"
             >
               <Sparkles className="w-5 h-5 text-amber-300" />
-              <span>دخول تطبيق السائق 🔑</span>
+              <span>{isLoggingIn ? 'جاري التحقق الآمن...' : 'دخول تطبيق السائق 🔑'}</span>
             </button>
 
           </form>

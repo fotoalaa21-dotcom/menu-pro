@@ -482,13 +482,13 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
   };
 
   return (
-    <div className={`space-y-4 dir-rtl transition-colors font-cairo ${theme === 'light' ? 'text-slate-900' : 'text-slate-900'}`}>
+    <div className="space-y-4 dir-rtl transition-colors font-cairo text-slate-900">
       
       {/* 🧭 TOP COMMAND BAR & DELIVERY HUB HEADER */}
       <div className={`p-4 sm:p-5 rounded-3xl shadow-lg border flex flex-wrap justify-between items-center gap-3 transition-all backdrop-blur-xl ${
         theme === 'light'
           ? 'bg-white/95 border-cyan-200 text-slate-900 shadow-slate-200/50'
-          : 'bg-white/95 border-cyan-900/60 text-white shadow-2xl'
+          : 'bg-white/95 border-cyan-200 text-slate-900 shadow-2xl'
       }`}>
         {/* Brand & Hub Title */}
         <div className="flex items-center gap-3">
@@ -695,8 +695,8 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
             <div className="flex items-center gap-2">
               {/* Unified Google Maps Live View Indicator */}
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-white/90 rounded-xl border border-cyan-500/40 text-xs font-black text-cyan-300 shadow-sm shrink-0">
-                <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
+              <div className="flex items-center gap-2 px-3 py-1.5 bg-white/95 rounded-xl border border-cyan-500/40 text-xs font-black text-cyan-700 shadow-sm shrink-0">
+                <span className="w-2 h-2 rounded-full bg-cyan-500 animate-ping" />
                 <span>🗺️ خريطة Google الحية وتتبع المسارات</span>
               </div>
 
@@ -707,7 +707,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer border ${
                   isLiveSimulating
                     ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40 hover:bg-emerald-500/30'
-                    : 'bg-white text-slate-600 border-slate-700 hover:bg-slate-700'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                 }`}
                 title={isLiveSimulating ? 'إيقاف محاكاة الحركة مؤقتاً' : 'تشغيل محاكاة الحركة الحية'}
               >
@@ -959,17 +959,17 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
             {/* 🪟 FLOATING LIVE DRIVER & ORDER DETAIL POPUP (Inside Map Bottom/Corner) */}
             {(selectedOrderForDetail || selectedDriverForDetail) && (
-              <div className="absolute bottom-3 right-3 left-3 sm:left-auto sm:w-96 z-50 bg-white/95 backdrop-blur-2xl border border-cyan-500/50 rounded-3xl p-4 shadow-2xl text-white font-cairo animate-in slide-in-from-bottom-4 duration-300">
-                <div className="flex justify-between items-start border-b border-slate-800 pb-2.5 mb-3">
+              <div className="absolute bottom-3 right-3 left-3 sm:left-auto sm:w-96 z-50 bg-white/95 backdrop-blur-2xl border border-cyan-200 rounded-3xl p-4 shadow-2xl text-slate-900 font-cairo animate-in slide-in-from-bottom-4 duration-300">
+                <div className="flex justify-between items-start border-b border-slate-200 pb-2.5 mb-3">
                   <div className="flex items-center gap-2">
                     <div className="w-8 h-8 rounded-xl bg-cyan-600 text-white flex items-center justify-center text-base font-black">
                       🛵
                     </div>
                     <div>
-                      <h4 className="text-sm font-black text-white">
+                      <h4 className="text-sm font-black text-slate-900">
                         {selectedOrderForDetail ? `تفاصيل طلب التوصيل #${selectedOrderForDetail.id}` : `بيانات الكابتن ${selectedDriverForDetail?.name}`}
                       </h4>
-                      <p className="text-[10px] text-cyan-300 font-bold">
+                      <p className="text-[10px] text-cyan-700 font-bold">
                         {selectedOrderForDetail?.assignedDriver ? `الكابتن المسؤول: ${selectedOrderForDetail.assignedDriver}` : 'بانتظار إسناد سائق'}
                       </p>
                     </div>
@@ -982,7 +982,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       setSelectedDriverForDetail(null);
                       setActiveMarkerId(null);
                     }}
-                    className="p-1 rounded-lg text-slate-600 hover:text-white bg-white/80 transition cursor-pointer"
+                    className="p-1 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 bg-white/80 transition cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -991,12 +991,12 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 {selectedOrderForDetail ? (
                   <div className="space-y-3 text-xs">
                     {/* Customer & Address Details */}
-                    <div className="bg-white/80 rounded-2xl p-2.5 space-y-1.5 border border-slate-700/60">
+                    <div className="bg-slate-50 rounded-2xl p-2.5 space-y-1.5 border border-slate-200">
                       <div className="flex justify-between items-center">
-                        <span className="font-black text-slate-800">
+                        <span className="font-black text-slate-900">
                           👤 {selectedOrderForDetail.customerName || selectedOrderForDetail.customer?.name || 'عميل خارجي'}
                         </span>
-                        <span className="font-mono font-black text-amber-400">
+                        <span className="font-mono font-black text-amber-600">
                           {selectedOrderForDetail.total.toFixed(0)} {currency}
                         </span>
                       </div>
@@ -1009,15 +1009,15 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                         return (
                           <div className="space-y-1">
                             <div className="text-[11px] text-slate-800 flex items-start gap-1 font-bold">
-                              <MapPin className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
+                              <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
                               <span className="line-clamp-2">{addressText}</span>
                             </div>
-                            <div className="flex items-center justify-between text-[10px] bg-white/60 px-2 py-1 rounded-lg border border-slate-750">
-                              <span className="text-cyan-300 font-bold">
-                                📍 المسافة عن المطعم: <strong className="font-mono text-amber-300 font-black">{distKm} كم</strong>
+                            <div className="flex items-center justify-between text-[10px] bg-white px-2 py-1 rounded-lg border border-slate-200">
+                              <span className="text-cyan-700 font-bold">
+                                📍 المسافة عن المطعم: <strong className="font-mono text-amber-700 font-black">{distKm} كم</strong>
                               </span>
                               {isDemo && (
-                                <span className="bg-amber-400/20 text-amber-300 px-1.5 py-0.2 rounded text-[9px] font-bold">
+                                <span className="bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded text-[9px] font-bold">
                                   نقطة تجريبية حية
                                 </span>
                               )}
@@ -1027,8 +1027,8 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       })()}
 
                       {(selectedOrderForDetail.customerPhone || selectedOrderForDetail.customer?.phone) && (
-                        <div className="text-[11px] text-cyan-300 flex items-center gap-1 font-mono">
-                          <Phone className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                        <div className="text-[11px] text-cyan-700 flex items-center gap-1 font-mono">
+                          <Phone className="w-3.5 h-3.5 text-cyan-600 shrink-0" />
                           <span>{selectedOrderForDetail.customerPhone || selectedOrderForDetail.customer?.phone}</span>
                         </div>
                       )}
@@ -1065,7 +1065,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                         href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(selectedOrderForDetail.customerAddress || selectedOrderForDetail.customer?.address || '')}&travelmode=driving`}
                         target="_blank"
                         rel="noreferrer"
-                        className="py-2 px-2.5 rounded-xl bg-white hover:bg-slate-700 text-amber-300 border border-amber-500/30 font-black text-xs transition flex items-center justify-center gap-1.5"
+                        className="py-2 px-2.5 rounded-xl bg-white hover:bg-amber-50 text-amber-700 border border-amber-400/60 font-black text-xs transition flex items-center justify-center gap-1.5"
                       >
                         <Navigation className="w-3.5 h-3.5" />
                         <span>مسار الخرائط</span>
@@ -1097,38 +1097,38 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   </div>
                 ) : selectedDriverForDetail ? (
                   <div className="space-y-3 text-xs">
-                    <div className="bg-white/80 rounded-2xl p-2.5 space-y-1.5 border border-slate-700/60">
+                    <div className="bg-white/95 rounded-2xl p-2.5 space-y-1.5 border border-slate-200">
                       <div className="flex justify-between items-center">
                         <span className="font-black text-slate-900">🛵 {selectedDriverForDetail.name}</span>
-                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-800">
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-800 border border-cyan-200">
                           {selectedDriverForDetail.status || 'نشط ومتاح'}
                         </span>
                       </div>
 
                       <div className="text-slate-800 font-bold flex items-center justify-between">
                         <span>المركبة:</span>
-                        <span className="text-cyan-300 font-bold">{selectedDriverForDetail.vehicle}</span>
+                        <span className="text-cyan-700 font-bold">{selectedDriverForDetail.vehicle}</span>
                       </div>
 
                       <div className="text-slate-800 font-mono flex items-center justify-between">
                         <span>رقم الاتصال:</span>
-                        <span className="text-cyan-400 font-bold flex items-center gap-1">
+                        <span className="text-cyan-700 font-bold flex items-center gap-1">
                           <Phone className="w-3.5 h-3.5" />
                           {selectedDriverForDetail.phone}
                         </span>
                       </div>
 
                       {/* Distance and Speed breakdown */}
-                      <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-700/60">
-                        <div className="bg-white/80 p-1.5 rounded-lg border border-slate-750 text-center">
+                      <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-200">
+                        <div className="bg-slate-50 p-1.5 rounded-lg border border-slate-200 text-center">
                           <span className="text-[10px] text-slate-600 block font-bold">المسافة عن المطعم</span>
-                          <span className="font-mono font-black text-amber-300 text-xs">
+                          <span className="font-mono font-black text-amber-700 text-xs">
                             {getDriverDistKm(selectedDriverForDetail.id)} كم
                           </span>
                         </div>
-                        <div className="bg-white/80 p-1.5 rounded-lg border border-slate-750 text-center">
+                        <div className="bg-slate-50 p-1.5 rounded-lg border border-slate-200 text-center">
                           <span className="text-[10px] text-slate-600 block font-bold">السرعة الحالية</span>
-                          <span className="font-mono font-black text-cyan-300 text-xs">
+                          <span className="font-mono font-black text-cyan-700 text-xs">
                             {driverPositions[selectedDriverForDetail.id]?.speed || 28} كم/س
                           </span>
                         </div>
@@ -1147,7 +1147,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleOpenEditDriver(selectedDriverForDetail)}
-                        className="py-2 px-2.5 rounded-xl bg-white hover:bg-slate-700 text-slate-800 font-black text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="py-2 px-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 font-black text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         <span>تعديل السائق</span>
@@ -1305,7 +1305,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                           href={mapsNavUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="py-1.5 rounded-xl bg-white hover:bg-slate-700 text-amber-300 border border-amber-500/30 font-bold text-[11px] flex items-center justify-center gap-1 transition"
+                          className="py-1.5 rounded-xl bg-white hover:bg-amber-50 text-amber-700 border border-amber-400/60 font-bold text-[11px] flex items-center justify-center gap-1 transition"
                         >
                           <Navigation className="w-3 h-3" />
                           <span>خريطة</span>
@@ -1422,22 +1422,22 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
       {/* ➕ MODAL 1: ADD NEW DELIVERY ORDER */}
       {isAddOrderModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 backdrop-blur-md">
-          <div className="bg-white border border-cyan-500/40 rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 sm:p-6 text-white font-cairo shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
-            <div className="flex justify-between items-center border-b border-slate-800 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md">
+          <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 sm:p-6 text-slate-900 font-cairo shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
+            <div className="flex justify-between items-center border-b border-slate-200 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-600 flex items-center justify-center text-xl font-black">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-xl font-black">
                   🛵
                 </div>
                 <div>
-                  <h3 className="text-lg font-black text-white">إضافة طلب توصيل جديد للزبون</h3>
+                  <h3 className="text-lg font-black text-slate-900">إضافة طلب توصيل جديد للزبون</h3>
                   <p className="text-xs text-slate-600">تسجيل بيانات العميل، الأطباق المطلوبة، وإسناد السائق فورياً</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsAddOrderModalOpen(false)}
-                className="p-1.5 rounded-xl bg-white hover:bg-slate-700 text-slate-800 transition cursor-pointer"
+                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1445,8 +1445,8 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
             <form onSubmit={handleCreateDeliveryOrder} className="space-y-4">
               {/* Customer Details Form */}
-              <div className="bg-white/60 p-4 rounded-2xl border border-slate-700/80 space-y-3">
-                <h4 className="text-xs font-black text-cyan-300">بيانات العميل والعنوان</h4>
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                <h4 className="text-xs font-black text-cyan-700">بيانات العميل والعنوان</h4>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -1456,7 +1456,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       value={newOrderCustPhone}
                       onChange={(e) => setNewOrderCustPhone(e.target.value)}
                       placeholder="+90 555 123 4567"
-                      className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white text-xs font-bold focus:border-cyan-400 focus:outline-none"
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 text-xs font-bold focus:border-cyan-500 focus:outline-none"
                     />
                   </div>
 
@@ -1468,7 +1468,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       onChange={(e) => setNewOrderCustName(e.target.value)}
                       placeholder="اسم العميل الكريم"
                       required
-                      className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white text-xs font-bold focus:border-cyan-400 focus:outline-none"
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 text-xs font-bold focus:border-cyan-500 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -1481,14 +1481,14 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                     onChange={(e) => setNewOrderCustAddress(e.target.value)}
                     placeholder="الشارع، البناء، رقم الشقة، علامة مميزة"
                     required
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white text-xs font-bold focus:border-cyan-400 focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 text-xs font-bold focus:border-cyan-500 focus:outline-none"
                   />
                 </div>
               </div>
 
               {/* Items Selection */}
-              <div className="bg-white/60 p-4 rounded-2xl border border-slate-700/80 space-y-3">
-                <h4 className="text-xs font-black text-cyan-300">الأصناف والأطباق المطلوبة</h4>
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                <h4 className="text-xs font-black text-cyan-700">الأصناف والأطباق المطلوبة</h4>
 
                 {/* Quick Menu Items Chips */}
                 <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-1">
@@ -1497,30 +1497,30 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       key={item.id}
                       type="button"
                       onClick={() => handleAddItemToNewOrder(item)}
-                      className="px-2.5 py-1 rounded-xl bg-slate-700/80 hover:bg-cyan-600 text-slate-800 hover:text-white text-xs font-bold transition flex items-center gap-1 cursor-pointer border border-slate-600"
+                      className="px-2.5 py-1 rounded-xl bg-white hover:bg-cyan-600 text-slate-800 hover:text-white text-xs font-bold transition flex items-center gap-1 cursor-pointer border border-slate-300"
                     >
                       <span>{item.name}</span>
-                      <span className="text-cyan-300 font-mono">({item.price} {currency})</span>
+                      <span className="text-cyan-700 font-mono">({item.price} {currency})</span>
                       <span>➕</span>
                     </button>
                   ))}
                 </div>
 
                 {/* Or Custom Item Input */}
-                <div className="flex items-center gap-2 pt-2 border-t border-slate-700">
+                <div className="flex items-center gap-2 pt-2 border-t border-slate-200">
                   <input
                     type="text"
                     value={customItemName}
                     onChange={(e) => setCustomItemName(e.target.value)}
                     placeholder="اسم صنف مخصص..."
-                    className="flex-1 px-3 py-1.5 rounded-xl bg-white border border-slate-700 text-white text-xs font-bold focus:outline-none"
+                    className="flex-1 px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 text-xs font-bold focus:outline-none"
                   />
                   <input
                     type="number"
                     value={customItemPrice}
                     onChange={(e) => setCustomItemPrice(e.target.value)}
                     placeholder="السعر"
-                    className="w-20 px-3 py-1.5 rounded-xl bg-white border border-slate-700 text-white text-xs font-bold focus:outline-none"
+                    className="w-20 px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 text-xs font-bold focus:outline-none"
                   />
                   <button
                     type="button"
@@ -1535,27 +1535,27 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 {newOrderItems.length > 0 && (
                   <div className="space-y-1.5 pt-2">
                     {newOrderItems.map((it, idx) => (
-                      <div key={idx} className="flex justify-between items-center bg-white/80 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-700">
+                      <div key={idx} className="flex justify-between items-center bg-white px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 text-slate-900">
                         <span>{it.name}</span>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-amber-400">{(it.price * it.qty).toFixed(0)} {currency}</span>
-                          <div className="flex items-center gap-1 bg-white rounded-lg px-1.5">
+                          <span className="font-mono text-amber-600">{(it.price * it.qty).toFixed(0)} {currency}</span>
+                          <div className="flex items-center gap-1 bg-slate-100 rounded-lg px-1.5">
                             <button
                               type="button"
                               onClick={() => {
                                 setNewOrderItems(prev => prev.map((p, i) => i === idx ? { ...p, qty: Math.max(1, p.qty - 1) } : p));
                               }}
-                              className="px-1 text-slate-600 hover:text-white"
+                              className="px-1 text-slate-700 hover:text-slate-900"
                             >
                               -
                             </button>
-                            <span className="font-mono text-cyan-300">{it.qty}</span>
+                            <span className="font-mono text-cyan-700">{it.qty}</span>
                             <button
                               type="button"
                               onClick={() => {
                                 setNewOrderItems(prev => prev.map((p, i) => i === idx ? { ...p, qty: p.qty + 1 } : p));
                               }}
-                              className="px-1 text-slate-600 hover:text-white"
+                              className="px-1 text-slate-700 hover:text-slate-900"
                             >
                               +
                             </button>
@@ -1563,7 +1563,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setNewOrderItems(prev => prev.filter((_, i) => i !== idx))}
-                            className="text-rose-400 hover:text-rose-300 p-0.5"
+                            className="text-rose-600 hover:text-rose-700 p-0.5"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1581,7 +1581,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   <select
                     value={newOrderAssignedDriver}
                     onChange={(e) => setNewOrderAssignedDriver(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white text-xs font-bold focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs font-bold focus:outline-none"
                   >
                     <option value="">-- بدون سائق حالياً --</option>
                     {drivers.map(d => (
@@ -1595,7 +1595,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   <select
                     value={newOrderPaymentMethod}
                     onChange={(e) => setNewOrderPaymentMethod(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white text-xs font-bold focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs font-bold focus:outline-none"
                   >
                     <option value="عند الاستلام (نقداً)">عند الاستلام (نقداً COD)</option>
                     <option value="بطاقة بنكية POS">بطاقة بنكية POS عند الباب</option>
@@ -1609,15 +1609,15 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                     type="number"
                     value={newOrderFee}
                     onChange={(e) => setNewOrderFee(parseFloat(e.target.value) || 0)}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white text-xs font-bold focus:outline-none font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 text-xs font-bold focus:outline-none font-mono"
                   />
                 </div>
               </div>
 
               {/* Total Calculation Strip */}
-              <div className="flex justify-between items-center p-3 bg-cyan-950/60 rounded-2xl border border-cyan-800">
+              <div className="flex justify-between items-center p-3 bg-cyan-50 rounded-2xl border border-cyan-200">
                 <span className="font-bold text-xs text-slate-800">الإجمالي النهائي للطلب:</span>
-                <span className="text-lg font-black text-cyan-400 font-mono">
+                <span className="text-lg font-black text-cyan-700 font-mono">
                   {calculateNewOrderTotal().toFixed(0)} {currency}
                 </span>
               </div>
@@ -1626,7 +1626,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddOrderModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-white hover:bg-slate-700 text-slate-800 text-xs font-bold transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer"
                 >
                   إلغاء
                 </button>
@@ -1644,17 +1644,17 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
       {/* ✏️ MODAL 2: EDIT DELIVERY ORDER */}
       {isEditOrderModalOpen && orderToEdit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 backdrop-blur-md">
-          <div className="bg-white border border-purple-500/40 rounded-3xl w-full max-w-lg p-5 sm:p-6 text-white font-cairo shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
-            <div className="flex justify-between items-center border-b border-slate-800 pb-3">
-              <h3 className="text-base font-black text-white flex items-center gap-2">
-                <Edit3 className="w-4 h-4 text-purple-400" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md">
+          <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-lg p-5 sm:p-6 text-slate-900 font-cairo shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
+            <div className="flex justify-between items-center border-b border-slate-200 pb-3">
+              <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                <Edit3 className="w-4 h-4 text-purple-600" />
                 <span>تعديل طلب التوصيل #{orderToEdit.id}</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setIsEditOrderModalOpen(false)}
-                className="p-1.5 rounded-xl bg-white hover:bg-slate-700 text-slate-800 transition cursor-pointer"
+                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1679,7 +1679,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       }
                     });
                   }}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white font-bold focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 font-bold focus:outline-none"
                 />
               </div>
 
@@ -1701,7 +1701,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       }
                     });
                   }}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white font-bold focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 font-bold focus:outline-none"
                 />
               </div>
 
@@ -1723,7 +1723,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       }
                     });
                   }}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white font-bold focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 font-bold focus:outline-none"
                 />
               </div>
 
@@ -1733,7 +1733,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   <select
                     value={orderToEdit.assignedDriver || ''}
                     onChange={(e) => setOrderToEdit({ ...orderToEdit, assignedDriver: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white font-bold focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 font-bold focus:outline-none"
                   >
                     <option value="">-- بدون سائق --</option>
                     {drivers.map(d => (
@@ -1747,7 +1747,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   <select
                     value={orderToEdit.status || 'preparing'}
                     onChange={(e) => setOrderToEdit({ ...orderToEdit, status: e.target.value as any })}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white font-bold focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 font-bold focus:outline-none"
                   >
                     <option value="preparing">قيد التحضير 🍳</option>
                     <option value="ready">جاهز للتوصيل 📦</option>
@@ -1762,15 +1762,15 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   type="number"
                   value={orderToEdit.total || 0}
                   onChange={(e) => setOrderToEdit({ ...orderToEdit, total: parseFloat(e.target.value) || 0 })}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white font-mono font-bold focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 font-mono font-bold focus:outline-none"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setIsEditOrderModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-white hover:bg-slate-700 text-slate-800 text-xs font-bold transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer"
                 >
                   إلغاء
                 </button>
@@ -1788,17 +1788,17 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
       {/* 👤 MODAL 3: ADD NEW DRIVER */}
       {isAddDriverModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 backdrop-blur-md">
-          <div className="bg-white border border-cyan-500/40 rounded-3xl w-full max-w-md p-5 sm:p-6 text-white font-cairo shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
-            <div className="flex justify-between items-center border-b border-slate-800 pb-3">
-              <h3 className="text-base font-black text-white flex items-center gap-2">
-                <UserPlus className="w-5 h-5 text-cyan-400" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md">
+          <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-md p-5 sm:p-6 text-slate-900 font-cairo shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
+            <div className="flex justify-between items-center border-b border-slate-200 pb-3">
+              <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                <UserPlus className="w-5 h-5 text-cyan-600" />
                 <span>إضافة كابتن توصيل جديد</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setIsAddDriverModalOpen(false)}
-                className="p-1.5 rounded-xl bg-white hover:bg-slate-700 text-slate-800 transition cursor-pointer"
+                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1813,7 +1813,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   onChange={(e) => setNewDriverName(e.target.value)}
                   placeholder="مثال: الكابتن أحمد"
                   required
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white font-bold focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 font-bold focus:outline-none"
                 />
               </div>
 
@@ -1824,7 +1824,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   value={newDriverPhone}
                   onChange={(e) => setNewDriverPhone(e.target.value)}
                   placeholder="+90 555 123 45 67"
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white font-bold focus:outline-none font-mono"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 font-bold focus:outline-none font-mono"
                 />
               </div>
 
@@ -1833,7 +1833,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 <select
                   value={newDriverVehicle}
                   onChange={(e) => setNewDriverVehicle(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white font-bold focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 font-bold focus:outline-none"
                 >
                   <option value="دراجة نارية">دراجة نارية 🛵</option>
                   <option value="سيارة">سيارة 🚗</option>
@@ -1842,11 +1842,11 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 </select>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setIsAddDriverModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-white hover:bg-slate-700 text-slate-800 text-xs font-bold transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer"
                 >
                   إلغاء
                 </button>
@@ -1864,17 +1864,17 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
       {/* ✏️ MODAL 4: EDIT DRIVER */}
       {isEditDriverModalOpen && driverToEdit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 backdrop-blur-md">
-          <div className="bg-white border border-cyan-500/40 rounded-3xl w-full max-w-md p-5 sm:p-6 text-white font-cairo shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
-            <div className="flex justify-between items-center border-b border-slate-800 pb-3">
-              <h3 className="text-base font-black text-white flex items-center gap-2">
-                <Edit3 className="w-5 h-5 text-cyan-400" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md">
+          <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-md p-5 sm:p-6 text-slate-900 font-cairo shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
+            <div className="flex justify-between items-center border-b border-slate-200 pb-3">
+              <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                <Edit3 className="w-5 h-5 text-cyan-600" />
                 <span>تعديل بيانات الكابتن {driverToEdit.name}</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setIsEditDriverModalOpen(false)}
-                className="p-1.5 rounded-xl bg-white hover:bg-slate-700 text-slate-800 transition cursor-pointer"
+                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1888,7 +1888,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   value={driverToEdit.name}
                   onChange={(e) => setDriverToEdit({ ...driverToEdit, name: e.target.value })}
                   required
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white font-bold focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 font-bold focus:outline-none"
                 />
               </div>
 
@@ -1898,7 +1898,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   type="text"
                   value={driverToEdit.phone}
                   onChange={(e) => setDriverToEdit({ ...driverToEdit, phone: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white font-bold focus:outline-none font-mono"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 font-bold focus:outline-none font-mono"
                 />
               </div>
 
@@ -1907,7 +1907,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 <select
                   value={driverToEdit.vehicle}
                   onChange={(e) => setDriverToEdit({ ...driverToEdit, vehicle: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white font-bold focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 font-bold focus:outline-none"
                 >
                   <option value="دراجة نارية">دراجة نارية 🛵</option>
                   <option value="سيارة">سيارة 🚗</option>
@@ -1921,7 +1921,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 <select
                   value={driverToEdit.status || 'نشط ومتاح'}
                   onChange={(e) => setDriverToEdit({ ...driverToEdit, status: e.target.value as any })}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-700 text-white font-bold focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 font-bold focus:outline-none"
                 >
                   <option value="نشط ومتاح">نشط ومتاح 🟢</option>
                   <option value="مشغول بالتوصيل">مشغول بالتوصيل 🟡</option>
@@ -1929,11 +1929,11 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 </select>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setIsEditDriverModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-white hover:bg-slate-700 text-slate-800 text-xs font-bold transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer"
                 >
                   إلغاء
                 </button>
@@ -1951,18 +1951,18 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
       {/* 👥 DRAWER 5: DRIVERS CREW LIST */}
       {isDriversDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex justify-start bg-white/70 backdrop-blur-xs">
-          <div className="bg-white border-l border-cyan-500/40 w-full max-w-sm h-full p-5 text-white font-cairo shadow-2xl flex flex-col justify-between animate-in slide-in-from-right duration-200">
+        <div className="fixed inset-0 z-50 flex justify-start bg-slate-950/60 backdrop-blur-xs">
+          <div className="bg-white border-l border-slate-200 w-full max-w-sm h-full p-5 text-slate-900 font-cairo shadow-2xl flex flex-col justify-between animate-in slide-in-from-right duration-200">
             <div className="space-y-4">
-              <div className="flex justify-between items-center border-b border-slate-800 pb-3">
+              <div className="flex justify-between items-center border-b border-slate-200 pb-3">
                 <div className="flex items-center gap-2">
-                  <Users className="w-5 h-5 text-cyan-400" />
-                  <h3 className="text-base font-black text-white">كادر السائقين ({drivers.length})</h3>
+                  <Users className="w-5 h-5 text-cyan-600" />
+                  <h3 className="text-base font-black text-slate-900">كادر السائقين ({drivers.length})</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsDriversDrawerOpen(false)}
-                  className="p-1 rounded-lg text-slate-600 hover:text-white"
+                  className="p-1 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -1970,7 +1970,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
               <div className="space-y-2.5 overflow-y-auto max-h-[calc(100vh-160px)]">
                 {drivers.map(d => (
-                  <div key={d.id} className="p-3 rounded-2xl bg-white/80 border border-slate-700 flex justify-between items-center text-xs">
+                  <div key={d.id} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex justify-between items-center text-xs">
                     <div>
                       <div className="font-black text-slate-900 flex items-center gap-1.5">
                         <span>🛵</span>
@@ -1986,7 +1986,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                           setSelectedDriverForLink(d);
                           setIsDriverLinkModalOpen(true);
                         }}
-                        className="p-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/40 text-cyan-300"
+                        className="p-1.5 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-700"
                         title="رابط تطبيق السائق"
                       >
                         <Share2 className="w-3.5 h-3.5" />
@@ -1994,7 +1994,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleOpenEditDriver(d)}
-                        className="p-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-800"
+                        className="p-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800"
                         title="تعديل السائق"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
@@ -2022,20 +2022,20 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
       {/* 📲 MODAL 6: DRIVER APP LINK & QR */}
       {isDriverLinkModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 backdrop-blur-md">
-          <div className="bg-white border border-cyan-500/40 rounded-3xl w-full max-w-sm p-6 text-white font-cairo shadow-2xl text-center space-y-4 animate-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md">
+          <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-sm p-6 text-slate-900 font-cairo shadow-2xl text-center space-y-4 animate-in zoom-in-95 duration-200">
             <div className="w-12 h-12 rounded-2xl bg-cyan-600 text-white flex items-center justify-center text-2xl mx-auto shadow-lg">
               📱
             </div>
 
             <div>
-              <h3 className="text-base font-black text-white">رابط تطبيق السائق المباشر</h3>
+              <h3 className="text-base font-black text-slate-900">رابط تطبيق السائق المباشر</h3>
               <p className="text-xs text-slate-600 mt-0.5">
                 أرسل هذا الرابط للكابتن ليفتح واجهة توصيل الطلبات الخاصة به فوراً
               </p>
             </div>
 
-            <div className="bg-white p-3 rounded-2xl border border-slate-700 text-xs font-mono break-all text-cyan-300 select-all">
+            <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-xs font-mono break-all text-cyan-700 select-all">
               {getDriverAppLink(selectedDriverForLink?.id)}
             </div>
 

@@ -381,6 +381,25 @@ async function lookupTenantPinRecord(slug: string): Promise<TenantPinLookupRecor
     } catch (err: any) {
       logStructured("WARNING", "pin_staff_query_failed", "Could not query staff_users collection for PIN lookup", { meta: { slug }, error: err });
     }
+    try {
+      const dSnap = await adminDb.collection("drivers").where("tenantSlug", "==", slug).limit(50).get();
+      dSnap.forEach((docSnap) => {
+        const dData = docSnap.data() as any;
+        staffUsers.push({
+          id: `driver-${docSnap.id}`,
+          name: dData?.name,
+          username: dData?.username || dData?.phone || dData?.name,
+          role: "driver",
+          active: dData?.active !== false,
+          pin: dData?.pin,
+          password: dData?.password,
+          passwordHash: dData?.passwordHash,
+        });
+        foundAny = true;
+      });
+    } catch (err: any) {
+      logStructured("WARNING", "pin_driver_query_failed", "Could not query drivers collection for PIN lookup", { meta: { slug }, error: err });
+    }
   }
 
   if (!foundAny) return null;
@@ -946,24 +965,40 @@ async function resolvePublicProfileBySlug(rawSlug: string): Promise<PublicBioPro
   }
 
   // 2. Single-document Firestore lookup (merchant_configs -> restaurants) only on cache miss
-  if (!profile && firestoreDb) {
+  if (!profile && (adminDb || firestoreDb)) {
     try {
-      const mSnap = await getDoc(doc(firestoreDb, "merchant_configs", slug));
-      if (mSnap.exists()) {
-        const mData = mSnap.data();
-        setCachedMerchantBySlug(slug, mData);
-        profile = profileFromMerchantDoc(slug, mData);
+      if (adminDb) {
+        const mSnap = await adminDb.collection("merchant_configs").doc(slug).get();
+        if (mSnap.exists) {
+          const mData = mSnap.data();
+          setCachedMerchantBySlug(slug, mData);
+          profile = profileFromMerchantDoc(slug, mData);
+        }
+      } else {
+        const mSnap = await getDoc(doc(firestoreDb, "merchant_configs", slug));
+        if (mSnap.exists()) {
+          const mData = mSnap.data();
+          setCachedMerchantBySlug(slug, mData);
+          profile = profileFromMerchantDoc(slug, mData);
+        }
       }
     } catch (err: any) {
       logStructured("WARNING", "merchant_lookup_failed", "Failed reading merchant_configs doc from Firestore", { meta: { slug }, error: err });
     }
   }
 
-  if (!profile && firestoreDb) {
+  if (!profile && (adminDb || firestoreDb)) {
     try {
-      const rSnap = await getDoc(doc(firestoreDb, "restaurants", slug));
-      if (rSnap.exists()) {
-        profile = profileFromRestaurantDoc(slug, rSnap.data());
+      if (adminDb) {
+        const rSnap = await adminDb.collection("restaurants").doc(slug).get();
+        if (rSnap.exists) {
+          profile = profileFromRestaurantDoc(slug, rSnap.data());
+        }
+      } else {
+        const rSnap = await getDoc(doc(firestoreDb, "restaurants", slug));
+        if (rSnap.exists()) {
+          profile = profileFromRestaurantDoc(slug, rSnap.data());
+        }
       }
     } catch (err: any) {
       logStructured("WARNING", "restaurant_lookup_failed", "Failed reading restaurants doc from Firestore", { meta: { slug }, error: err });
@@ -1709,12 +1744,20 @@ app.post("/api/gemini/generate-merchant-hub", async (req, res) => {
 
     // Prevent overwriting another user's existing storefront slug
     let existingOwnerUid: string | null = merchantConfigsStore[cleanSlug]?.ownerUid || merchantConfigsStore[cleanSlug]?.userId || null;
-    if (!existingOwnerUid && firestoreDb) {
+    if (!existingOwnerUid && (adminDb || firestoreDb)) {
       try {
-        const existingSnap = await getDoc(doc(firestoreDb, "merchant_configs", cleanSlug));
-        if (existingSnap.exists()) {
-          const existingData = existingSnap.data();
-          existingOwnerUid = existingData?.ownerUid || existingData?.userId || "__taken__";
+        if (adminDb) {
+          const existingSnap = await adminDb.collection("merchant_configs").doc(cleanSlug).get();
+          if (existingSnap.exists) {
+            const existingData = existingSnap.data();
+            existingOwnerUid = existingData?.ownerUid || existingData?.userId || "__taken__";
+          }
+        } else {
+          const existingSnap = await getDoc(doc(firestoreDb, "merchant_configs", cleanSlug));
+          if (existingSnap.exists()) {
+            const existingData = existingSnap.data();
+            existingOwnerUid = existingData?.ownerUid || existingData?.userId || "__taken__";
+          }
         }
       } catch (err: any) {
         logStructured("WARNING", "merchant_slug_check_failed", "Could not check existing merchant_configs slug", { req, meta: { slug: cleanSlug }, error: err });
@@ -1756,9 +1799,13 @@ app.post("/api/gemini/generate-merchant-hub", async (req, res) => {
     merchantConfigsStore[cleanSlug] = merchantConfig;
     invalidateMerchantCache(cleanSlug);
 
-    if (firestoreDb) {
+    if (adminDb || firestoreDb) {
       try {
-        await setDoc(doc(firestoreDb, "merchant_configs", cleanSlug), merchantConfig);
+        if (adminDb) {
+          await adminDb.collection("merchant_configs").doc(cleanSlug).set(merchantConfig, { merge: false });
+        } else {
+          await setDoc(doc(firestoreDb, "merchant_configs", cleanSlug), merchantConfig);
+        }
         console.log(`☁️ Saved merchant ${cleanSlug} to Firestore collection 'merchant_configs'`);
       } catch (fErr) {
         console.error("Firestore write error:", fErr);
@@ -1788,10 +1835,15 @@ app.get("/api/db-status", async (req, res) => {
       forceRefresh: req.query.refresh === "1",
     });
     let collectionsCount: number | null = null;
-    if (health.status !== "unavailable" && firestoreDb && req.query.includeCount === "1") {
+    if (health.status !== "unavailable" && (adminDb || firestoreDb) && req.query.includeCount === "1") {
       try {
-        const snap = await getDocs(collection(firestoreDb, "merchant_configs"));
-        collectionsCount = snap.size;
+        if (adminDb) {
+          const snap = await adminDb.collection("merchant_configs").get();
+          collectionsCount = snap.size;
+        } else {
+          const snap = await getDocs(collection(firestoreDb, "merchant_configs"));
+          collectionsCount = snap.size;
+        }
       } catch (err) {
         logFirestoreFailure("count_merchant_configs", "merchant_configs", err, req);
       }
@@ -2038,12 +2090,19 @@ app.get("/api/merchants", async (req, res) => {
   }
   const canSeeAll = isSecret || Boolean(authUser?.isSuperAdmin);
   try {
-    if (firestoreDb) {
-      const snap = await getDocs(collection(firestoreDb, "merchant_configs"));
+    if (adminDb || firestoreDb) {
       const firestoreMerchants: Record<string, any> = {};
-      snap.forEach((docSnap) => {
-        firestoreMerchants[docSnap.id] = docSnap.data();
-      });
+      if (adminDb) {
+        const snap = await adminDb.collection("merchant_configs").get();
+        snap.forEach((docSnap: any) => {
+          firestoreMerchants[docSnap.id] = docSnap.data();
+        });
+      } else {
+        const snap = await getDocs(collection(firestoreDb, "merchant_configs"));
+        snap.forEach((docSnap) => {
+          firestoreMerchants[docSnap.id] = docSnap.data();
+        });
+      }
       const merged = { ...merchantConfigsStore, ...firestoreMerchants };
       const list = Object.values(merged).filter((m: any) =>
         canSeeAll || (authUser?.emailVerified && m?.ownerUid === authUser.uid)
@@ -2122,7 +2181,13 @@ app.get("/api/merchants/:slug", async (req, res) => {
 
   if (!merchant) {
     try {
-      if (firestoreDb) {
+      if (adminDb) {
+        const docSnap = await adminDb.collection("merchant_configs").doc(slug).get();
+        if (docSnap.exists) {
+          merchant = docSnap.data();
+          setCachedMerchantBySlug(slug, merchant);
+        }
+      } else if (firestoreDb) {
         const docRef = doc(firestoreDb, "merchant_configs", slug);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
@@ -2160,10 +2225,15 @@ app.post("/api/merchants/save", async (req, res) => {
   }
 
   let existingMerchant = merchantConfigsStore[merchantConfig.slug];
-  if (!existingMerchant && firestoreDb) {
+  if (!existingMerchant && (adminDb || firestoreDb)) {
     try {
-      const docSnap = await getDoc(doc(firestoreDb, "merchant_configs", merchantConfig.slug));
-      if (docSnap.exists()) existingMerchant = docSnap.data();
+      if (adminDb) {
+        const docSnap = await adminDb.collection("merchant_configs").doc(merchantConfig.slug).get();
+        if (docSnap.exists) existingMerchant = docSnap.data();
+      } else {
+        const docSnap = await getDoc(doc(firestoreDb, "merchant_configs", merchantConfig.slug));
+        if (docSnap.exists()) existingMerchant = docSnap.data();
+      }
     } catch (err: any) {
       logStructured("WARNING", "merchant_pre_save_lookup_failed", "Could not read existing merchant_configs before save", { req, meta: { slug: merchantConfig.slug }, error: err });
     }
@@ -2381,11 +2451,10 @@ app.post(["/api/webhook/subscription-payment", "/api/webhook/printshop-activatio
       }
     }
 
-    // 2. Search in Firestore if available
-    if (!matchedTenant && firestoreDb) {
+    // 2. Search in Firestore if available (prefer adminDb on Cloud Run)
+    if (!matchedTenant && (adminDb || firestoreDb)) {
       try {
-        const snap = await getDocs(collection(firestoreDb, "tenants"));
-        snap.forEach((docSnap) => {
+        const matchDoc = (docSnap: any) => {
           const t = docSnap.data();
           const isIdMatch = effectiveId !== undefined && (String(t.id) === String(effectiveId) || docSnap.id === String(effectiveId));
           const isEmailMatch = effectiveEmail && t.email && t.email.toLowerCase() === effectiveEmail;
@@ -2396,7 +2465,14 @@ app.post(["/api/webhook/subscription-payment", "/api/webhook/printshop-activatio
             matchedTenant = { ...t };
             tenantKey = docSnap.id;
           }
-        });
+        };
+        if (adminDb) {
+          const snap = await adminDb.collection("tenants").get();
+          snap.forEach(matchDoc);
+        } else {
+          const snap = await getDocs(collection(firestoreDb, "tenants"));
+          snap.forEach(matchDoc);
+        }
       } catch (err) {
         console.error("Firestore tenant lookup error:", err);
       }
@@ -2564,9 +2640,13 @@ app.post(["/api/webhook/subscription-payment", "/api/webhook/printshop-activatio
     webhookLogsStore.unshift(webhookLogEntry);
     if (webhookLogsStore.length > 100) webhookLogsStore.pop();
 
-    if (firestoreDb) {
+    if (adminDb || firestoreDb) {
       try {
-        await setDoc(doc(firestoreDb, "subscription_webhooks", webhookLogEntry.id), webhookLogEntry);
+        if (adminDb) {
+          await adminDb.collection("subscription_webhooks").doc(webhookLogEntry.id).set(webhookLogEntry);
+        } else {
+          await setDoc(doc(firestoreDb, "subscription_webhooks", webhookLogEntry.id), webhookLogEntry);
+        }
       } catch (err) {
         console.error("Firestore save webhook log error:", err);
       }
@@ -2636,11 +2716,18 @@ app.get("/api/tenants/status", async (req, res) => {
       }
     }
 
-    // Check Firestore
-    if (!foundTenant && firestoreDb && cleanId && isValidFirestoreDocId(cleanId)) {
-      const docSnap = await getDoc(doc(firestoreDb, "tenants", cleanId));
-      if (docSnap.exists()) {
-        foundTenant = docSnap.data();
+    // Check Firestore (prefer adminDb on Cloud Run)
+    if (!foundTenant && (adminDb || firestoreDb) && cleanId && isValidFirestoreDocId(cleanId)) {
+      if (adminDb) {
+        const docSnap = await adminDb.collection("tenants").doc(cleanId).get();
+        if (docSnap.exists) {
+          foundTenant = docSnap.data();
+        }
+      } else {
+        const docSnap = await getDoc(doc(firestoreDb, "tenants", cleanId));
+        if (docSnap.exists()) {
+          foundTenant = docSnap.data();
+        }
       }
     }
 
@@ -2698,10 +2785,15 @@ app.get("/api/tenants", async (req, res) => {
     isApprovedByAdmin: t.isApprovedByAdmin,
   });
   try {
-    if (firestoreDb) {
-      const snap = await getDocs(collection(firestoreDb, "tenants"));
+    if (adminDb || firestoreDb) {
       const fsTenants: any[] = [];
-      snap.forEach(d => fsTenants.push(sanitizeTenant(d.data())));
+      if (adminDb) {
+        const snap = await adminDb.collection("tenants").get();
+        snap.forEach((d: any) => fsTenants.push(sanitizeTenant(d.data())));
+      } else {
+        const snap = await getDocs(collection(firestoreDb, "tenants"));
+        snap.forEach(d => fsTenants.push(sanitizeTenant(d.data())));
+      }
       if (fsTenants.length > 0) {
         return res.json({ success: true, tenants: fsTenants });
       }
@@ -4308,10 +4400,10 @@ app.post("/api/webhooks/printshop-payment", async (req, res) => {
     invalidateMerchantCache(resolvedDocId);
 
     // Record webhook log (never store secret keys or raw payloads)
-    if (firestoreDb && !duplicatePayment) {
+    if ((adminDb || firestoreDb) && !duplicatePayment) {
       try {
-        const logRef = doc(firestoreDb, "subscription_webhooks", `wh_${Date.now()}`);
-        await setDoc(logRef, {
+        const logId = `wh_${Date.now()}`;
+        const logPayload = {
           receivedAt: new Date().toISOString(),
           plan: targetPlan,
           daysAdded: daysToAdd,
@@ -4319,7 +4411,13 @@ app.post("/api/webhooks/printshop-payment", async (req, res) => {
           appliedValues: { ...updatedSubscription, subscriptionEndDate: finalEndDate, expiry: finalEndDate },
           targetId,
           targetEmail,
-        });
+        };
+        if (adminDb) {
+          await adminDb.collection("subscription_webhooks").doc(logId).set(logPayload);
+        } else {
+          const logRef = doc(firestoreDb, "subscription_webhooks", logId);
+          await setDoc(logRef, logPayload);
+        }
       } catch (logErr: any) {
         logStructured("WARNING", "webhook_log_write_failed", "Could not persist subscription_webhooks audit record", { req, meta: { paymentId }, error: logErr });
       }
@@ -4893,6 +4991,67 @@ async function lookupStaffUsersForServer(ctx: StaffRestaurantContext): Promise<S
           if (Array.isArray(list)) list.forEach((entry: any) => addStaff(entry));
         } catch {}
       }
+    }
+
+    // Also include drivers registered for this restaurant so DriverAppView authenticates via /api/staff/login
+    const addDriverRecord = (raw: any, fallbackId?: string) => {
+      if (!raw || typeof raw !== "object") return;
+      const candidateUser =
+        (typeof raw.username === "string" && raw.username.trim()) ||
+        (typeof raw.phone === "string" && raw.phone.trim()) ||
+        (typeof raw.name === "string" && raw.name.trim()) ||
+        "";
+      if (!candidateUser) return;
+      addStaff(
+        {
+          ...raw,
+          id: raw.id ?? fallbackId ?? candidateUser,
+          username: candidateUser,
+          role: "driver",
+          allowedViews: ["driver", "driver-app"],
+        },
+        fallbackId
+      );
+      // Also allow matching by phone/name alias if driver has separate username
+      if (typeof raw.phone === "string" && raw.phone.trim() && raw.phone.trim().toLowerCase() !== candidateUser.toLowerCase()) {
+        addStaff(
+          {
+            ...raw,
+            id: raw.id ?? fallbackId ?? candidateUser,
+            username: raw.phone.trim(),
+            role: "driver",
+            allowedViews: ["driver", "driver-app"],
+          },
+          fallbackId
+        );
+      }
+      if (typeof raw.name === "string" && raw.name.trim() && raw.name.trim().toLowerCase() !== candidateUser.toLowerCase()) {
+        addStaff(
+          {
+            ...raw,
+            id: raw.id ?? fallbackId ?? candidateUser,
+            username: raw.name.trim(),
+            role: "driver",
+            allowedViews: ["driver", "driver-app"],
+          },
+          fallbackId
+        );
+      }
+    };
+
+    for (const field of ["restaurantId", "tenantSlug"] as const) {
+      const value = field === "restaurantId" ? ctx.restaurantId : ctx.tenantSlug;
+      if (!value) continue;
+      try {
+        const snap = await adminDb.collection("drivers").where(field, "==", value).limit(100).get();
+        snap.forEach((docSnap) => addDriverRecord(docSnap.data(), docSnap.id));
+      } catch {}
+    }
+    if (ctx.ownerUid) {
+      try {
+        const snap = await adminDb.collection("drivers").where("ownerUid", "==", ctx.ownerUid).limit(100).get();
+        snap.forEach((docSnap) => addDriverRecord(docSnap.data(), docSnap.id));
+      } catch {}
     }
   }
 
@@ -6137,8 +6296,14 @@ app.get("/api/v1/saas/subscription-status", async (req, res) => {
     let tenantUpdate: Record<string, any> | null = null;
 
     if (isApproved) {
-      const normalizedPlan =
-        String(data?.plan || "").toLowerCase().trim() === "yearly" ? "yearly" : "monthly";
+      const rawPlanValue = String(data?.planType || data?.plan || "").trim();
+      const rawPlanLower = rawPlanValue.toLowerCase();
+      const isCycleOnly = rawPlanLower === "monthly" || rawPlanLower === "yearly";
+      const normalizedBillingCycle: "monthly" | "yearly" =
+        rawPlanLower === "yearly" || String(data?.billingCycle || "").toLowerCase().trim() === "yearly"
+          ? "yearly"
+          : "monthly";
+      const preservedPlanTier = !isCycleOnly && rawPlanValue ? rawPlanValue : "";
       const expiryValue =
         (typeof data?.newExpiryDate === "string" && data.newExpiryDate.trim()) ||
         (typeof data?.expiryDate === "string" && data.expiryDate.trim()) ||
@@ -6153,7 +6318,8 @@ app.get("/api/v1/saas/subscription-status", async (req, res) => {
         status: "نشط ومفعل",
         isApprovedByAdmin: true,
         isAdminPanelEnabled: true,
-        subscriptionPlan: normalizedPlan,
+        billingCycle: normalizedBillingCycle,
+        ...(preservedPlanTier ? { planType: preservedPlanTier, plan: preservedPlanTier, subscriptionPlan: preservedPlanTier } : { subscriptionPlan: normalizedBillingCycle }),
         ...(expiryValue
           ? {
               expiry: expiryValue,
@@ -6212,6 +6378,70 @@ app.get("/api/v1/saas/subscription-status", async (req, res) => {
   }
 });
 
+// Protected Super Admin heartbeat endpoint reporting health status to the main site
+app.post("/api/subsites/heartbeat", async (req, res) => {
+  const adminCheck = await authorizeSuperAdminRequest(req);
+  if (!adminCheck.ok) {
+    return res.status(adminCheck.status).json({ success: false, error: adminCheck.error });
+  }
+
+  const mainSiteBase = getMainSiteBaseUrl();
+  if (!mainSiteBase) {
+    return res.status(503).json({ success: false, error: "متغير MAIN_SITE_URL غير مضبوط على الخادم." });
+  }
+  const syncApiKey = getEffectiveSyncApiKey();
+  if (!syncApiKey) {
+    return res.status(503).json({ success: false, error: "متغير ALAA_SYNC_API_KEY غير مضبوط على الخادم." });
+  }
+  const targetUrl = isSafeExternalHttpsUrl(`${mainSiteBase}/api/subsites/heartbeat`);
+  if (!targetUrl) {
+    return res.status(400).json({ success: false, error: "رابط نقطة Heartbeat للموقع الرئيسي غير صالح أو غير آمن." });
+  }
+
+  const health = await checkFirestoreHealth({ adminDb, clientDb: firestoreDb, forceRefresh: false });
+  const dbOk = health.status === "operational" || health.status === "degraded";
+  const serverOk = true;
+  const operationsOk = serverOk && dbOk;
+  const payload = {
+    subsite: readEnvSecret("ALAA_SUBSITE_RESTAURANT_ID") || "menu-pro-main",
+    origin: "https://menu.alaareklam.com",
+    serverOk,
+    dbOk,
+    operationsOk,
+    databaseStatus: health.status,
+    checkedAt: new Date().toISOString(),
+  };
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    const upstream = await fetch(targetUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "x-sync-api-key": syncApiKey,
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    const data: any = await upstream.json().catch(() => ({}));
+    return res.status(upstream.ok ? 200 : upstream.status).json({
+      ...data,
+      success: upstream.ok,
+      heartbeat: payload,
+      statusCode: upstream.status,
+    });
+  } catch (err: any) {
+    return res.status(502).json({
+      success: false,
+      heartbeat: payload,
+      error: err?.message || "تعذر إرسال نبضة الصحة (heartbeat) إلى الموقع الرئيسي.",
+    });
+  }
+});
+
 app.post("/api/v1/saas/renew-subscription-proxy", async (req, res) => {
   const {
     endpointUrl,
@@ -6237,6 +6467,15 @@ app.post("/api/v1/saas/renew-subscription-proxy", async (req, res) => {
   const lookupKey = String(tenantId || restaurantId || "").trim();
   if (lookupKey && serverTenantsStore[lookupKey]?.ownerUid) {
     targetOwnerUid = serverTenantsStore[lookupKey].ownerUid;
+  } else if (lookupKey && adminDb && isValidFirestoreDocId(lookupKey)) {
+    try {
+      const snap = await adminDb.collection("tenants").doc(lookupKey).get();
+      if (snap.exists) {
+        targetOwnerUid = snap.data()?.ownerUid || null;
+      }
+    } catch (lookupErr: any) {
+      logStructured("WARNING", "renewal_tenant_lookup_failed", "Could not read tenant ownerUid via adminDb before renewal", { req, meta: { lookupKey }, error: lookupErr });
+    }
   } else if (lookupKey && firestoreDb && isValidFirestoreDocId(lookupKey)) {
     try {
       const snap = await getDoc(doc(firestoreDb, "tenants", lookupKey));
@@ -6291,12 +6530,17 @@ app.post("/api/v1/saas/renew-subscription-proxy", async (req, res) => {
 
   const resolvedOwnerUid = targetOwnerUid || authCheck.user?.uid || (typeof ownerUid === "string" ? ownerUid.trim() : "");
   const resolvedEmail = String(email || customerEmail || authCheck.user?.email || "").trim();
-  const resolvedPlan: "monthly" | "yearly" =
-    plan === "yearly" ||
+  const resolvedBillingCycle: "monthly" | "yearly" =
     billingCycle === "yearly" ||
+    plan === "yearly" ||
     String(planType || "").includes("سنو")
       ? "yearly"
       : "monthly";
+  const rawIncomingPlan = String(planType || plan || "").trim();
+  const resolvedPlanTier =
+    rawIncomingPlan && rawIncomingPlan.toLowerCase() !== "monthly" && rawIncomingPlan.toLowerCase() !== "yearly"
+      ? rawIncomingPlan
+      : "";
   const resolvedAmount = Number(amount !== undefined ? amount : (amountTL || 0));
   const resolvedPaymentRef = String(paymentReference || transactionId || "").trim();
 
@@ -6321,7 +6565,9 @@ app.post("/api/v1/saas/renew-subscription-proxy", async (req, res) => {
         tenantId: String(tenantId || ""),
         ...(resolvedOwnerUid ? { ownerUid: resolvedOwnerUid } : {}),
         ...(resolvedEmail ? { email: resolvedEmail } : {}),
-        plan: resolvedPlan,
+        plan: resolvedBillingCycle,
+        billingCycle: resolvedBillingCycle,
+        ...(resolvedPlanTier ? { planType: resolvedPlanTier } : {}),
         amount: resolvedAmount,
         ...(resolvedPaymentRef ? { paymentReference: resolvedPaymentRef } : {}),
       }),
@@ -6371,18 +6617,18 @@ app.post("/api/v1/saas/renew-subscription-proxy", async (req, res) => {
 
     if (isPending) {
       return res.status(202).json({
+        ...data,
         success: false,
         status: "pending",
         paymentConfirmed: false,
-        ...data,
         message: data?.message || "تم استلام طلب تجديد الاشتراك وهو الآن قيد المراجعة بانتظار موافقة الإدارة.",
       });
     }
 
     return res.status(upstream.status).json({
+      ...data,
       success: Boolean(upstream.ok && data?.success === true),
       paymentConfirmed,
-      ...data,
     });
   } catch (err: any) {
     lastRenewSyncLog = {

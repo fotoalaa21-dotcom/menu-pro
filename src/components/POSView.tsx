@@ -1348,7 +1348,7 @@ export const POSView: React.FC<POSViewProps> = ({
               className={`p-1.5 rounded-xl border text-xs font-bold transition cursor-pointer shrink-0 ${
                 isSoundMuted
                   ? 'bg-rose-950/40 text-rose-400 border-rose-800'
-                  : 'bg-white text-slate-800 border-slate-700 hover:text-white'
+                  : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-100'
               }`}
               title={isSoundMuted ? 'الصوت مكتوم - انقر لتفعيل التنبيهات' : 'الصوت مفعل - انقر للكتم'}
             >
@@ -1415,7 +1415,7 @@ export const POSView: React.FC<POSViewProps> = ({
                   setReadyDeliveryAlertOrder(unassignedReadyDeliveryOrders[0]);
                   setIsDriverAssignModalOpen(true);
                 }}
-                className="px-3.5 py-1 rounded-xl bg-white hover:bg-white text-amber-300 font-black text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer active:scale-95"
+                className="px-3.5 py-1 rounded-xl bg-white hover:bg-amber-50 text-amber-700 font-black text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer active:scale-95"
               >
                 <span>🚀 تحديد السائق الآن</span>
               </button>
@@ -1538,19 +1538,19 @@ export const POSView: React.FC<POSViewProps> = ({
 
         {/* 📱 Mobile Bottom Checkout Bar when on Catalog with Items */}
         {mobileActiveTab === 'catalog' && posCart.length > 0 && (
-          <div className="md:hidden shrink-0 bg-white/95 backdrop-blur-md border-t border-slate-800 p-2 px-3.5 flex items-center justify-between text-white z-30 shadow-2xl animate-in slide-in-from-bottom-2 duration-200">
+          <div className="md:hidden shrink-0 bg-white/95 backdrop-blur-md border-t border-slate-200 p-2 px-3.5 flex items-center justify-between text-slate-900 z-30 shadow-2xl animate-in slide-in-from-bottom-2 duration-200">
             <div className="flex items-center gap-2">
               <div className="relative">
                 <div className="w-8 h-8 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center font-black shadow-xs">
                   <Receipt className="w-4 h-4" />
                 </div>
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-600 text-white text-[9px] font-black rounded-full flex items-center justify-center border border-slate-900">
+                <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-600 text-white text-[9px] font-black rounded-full flex items-center justify-center border border-white">
                   {posCart.reduce((s, c) => s + c.qty, 0)}
                 </span>
               </div>
               <div>
                 <div className="text-[10px] text-slate-600 font-bold">المجموع:</div>
-                <div className="text-xs font-black text-amber-400 font-mono">
+                <div className="text-xs font-black text-amber-600 font-mono">
                   {grandTotal.toFixed(2)} {siteSettings.currency || '₺'}
                 </div>
               </div>
@@ -1866,7 +1866,7 @@ export const POSView: React.FC<POSViewProps> = ({
 
       {/* ================= MODAL: THERMAL PRINT RECEIPT ================= */}
       {isPrintModalOpen && (
-        <div className="fixed inset-0 z-50 bg-white/80 backdrop-blur-xs flex items-center justify-center p-3 animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 animate-in fade-in duration-150">
           <div className="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 border border-slate-200 text-slate-900 font-cairo">
             <div className="flex justify-between items-center border-b pb-3">
               <h3 className="font-black text-sm flex items-center gap-2">
@@ -2190,7 +2190,7 @@ export const POSView: React.FC<POSViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsBluetoothScaleSidebarOpen(false)}
-                  className="p-2 rounded-xl bg-white hover:bg-slate-700 text-slate-600 hover:text-white cursor-pointer transition font-bold"
+                  className="p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 cursor-pointer transition font-bold"
                 >
                   ✕
                 </button>

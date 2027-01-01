@@ -255,7 +255,7 @@ export const SubscriptionCheckoutModal: React.FC<SubscriptionCheckoutModalProps>
   };
 
   return (
-    <div className="fixed inset-0 z-[250] flex items-center justify-center p-3 sm:p-5 bg-white/80 backdrop-blur-md overflow-y-auto animate-fadeIn dir-rtl font-cairo text-right">
+    <div className="fixed inset-0 z-[250] flex items-center justify-center p-3 sm:p-5 bg-slate-950/60 backdrop-blur-md overflow-y-auto animate-fadeIn font-cairo text-start">
       <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-auto max-h-[92vh] flex flex-col">
         
         {/* Modal Top Header */}

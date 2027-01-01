@@ -169,7 +169,7 @@ export const IPhoneMockup: React.FC<IPhoneMockupProps> = ({
               <button
                 type="button"
                 onClick={() => setZoomLevel(prev => Math.max(0.45, parseFloat((prev - 0.05).toFixed(2))))}
-                className="w-6 h-6 flex items-center justify-center text-slate-800 hover:text-white rounded-lg hover:bg-white font-black text-xs transition cursor-pointer"
+                className="w-6 h-6 flex items-center justify-center text-slate-800 hover:text-slate-950 rounded-lg hover:bg-slate-200 font-black text-xs transition cursor-pointer"
                 title="تصغير (-)"
               >
                 <ZoomOut className="w-3.5 h-3.5" />
@@ -196,7 +196,7 @@ export const IPhoneMockup: React.FC<IPhoneMockupProps> = ({
               <button
                 type="button"
                 onClick={() => setZoomLevel(prev => Math.min(1.15, parseFloat((prev + 0.05).toFixed(2))))}
-                className="w-6 h-6 flex items-center justify-center text-slate-800 hover:text-white rounded-lg hover:bg-white font-black text-xs transition cursor-pointer"
+                className="w-6 h-6 flex items-center justify-center text-slate-800 hover:text-slate-950 rounded-lg hover:bg-slate-200 font-black text-xs transition cursor-pointer"
                 title="تكبير (+)"
               >
                 <ZoomIn className="w-3.5 h-3.5" />

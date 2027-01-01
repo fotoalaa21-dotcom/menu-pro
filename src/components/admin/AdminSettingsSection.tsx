@@ -4564,7 +4564,7 @@ export const AdminSettingsSection: React.FC<AdminSettingsSectionProps> = ({
 
       {/* SAVE SUCCESS POPUP MODAL (شاشة منبثقة تفيد بالحفظ بنجاح) */}
       {showSaveSuccessModal && (
-        <div className="fixed inset-0 z-[9999] bg-white/80 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn dir-rtl font-cairo">
+        <div className="fixed inset-0 z-[9999] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn font-cairo">
           <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-slate-100 text-center space-y-5 animate-in zoom-in-95">
             <div className="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-4xl shadow-inner border border-emerald-200 animate-bounce">
               ✨

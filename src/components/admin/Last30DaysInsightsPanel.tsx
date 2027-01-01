@@ -127,7 +127,7 @@ export const Last30DaysInsightsPanel: React.FC<Last30DaysInsightsPanelProps> = (
   };
 
   return (
-    <section className="bg-white text-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-200 space-y-5 font-cairo" dir="rtl">
+    <section className="bg-white text-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-200 space-y-5 font-cairo">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
         <div className="flex items-start gap-3">
           <div className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-800 border border-slate-200 flex items-center justify-center shrink-0">

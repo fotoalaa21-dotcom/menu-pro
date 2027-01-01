@@ -260,8 +260,9 @@ export async function renewSubscriptionViaMainSiteAPI(
 export const renewSubscriptionApi = async (
   tenantId: string | number,
   amountTL: number,
-  planType: string
-): Promise<{ success: boolean; data?: any; error?: string }> => {
+  planType: string,
+  ownerUid?: string
+): Promise<{ success: boolean; status?: string; pending?: boolean; data?: any; error?: string }> => {
   try {
     const isYearly = String(planType).toLowerCase().includes('year') || String(planType).includes('سنو');
     const durationDays = isYearly ? 365 : 30;
@@ -274,6 +275,7 @@ export const renewSubscriptionApi = async (
       body: JSON.stringify({
         restaurantId: String(tenantId),
         tenantId: String(tenantId),
+        ...(ownerUid ? { ownerUid: String(ownerUid).trim() } : {}),
         plan: isYearly ? 'yearly' : (String(planType).toLowerCase().includes('trial') ? 'trial' : 'monthly'),
         durationDays,
         amount: Number(amountTL),
@@ -282,27 +284,41 @@ export const renewSubscriptionApi = async (
       }),
     });
 
-    if (!response.ok) {
-      const errText = await response.text().catch(() => '');
-      console.error('Subscription renewal API returned error status:', response.status, errText);
-      return { success: false, error: errText || `HTTP ${response.status}` };
+    const resData = await response.json().catch(() => ({}));
+
+    if (response.status === 202 || resData?.status === 'pending') {
+      return {
+        success: false,
+        status: 'pending',
+        pending: true,
+        data: resData,
+        error: resData?.message || 'تم استلام طلب تجديد الاشتراك وهو الآن قيد المراجعة بانتظار موافقة الإدارة.',
+      };
     }
 
-    const resData = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const errText = resData?.error || resData?.message || `HTTP ${response.status}`;
+      console.error('Subscription renewal API returned error status:', response.status, errText);
+      return { success: false, data: resData, error: errText };
+    }
+
     const paymentConfirmed =
       resData?.paymentConfirmed === true ||
       resData?.status === 'paid' ||
-      resData?.status === 'active';
+      resData?.status === 'active' ||
+      resData?.status === 'approved';
 
     if (!paymentConfirmed) {
       return {
         success: false,
+        status: resData?.status || 'pending',
+        pending: true,
         data: resData,
         error: resData?.message || resData?.error || 'بانتظار تأكيد الدفع والتفعيل من الموقع الرئيسي أو عبر الـ Webhook الرسمي.',
       };
     }
 
-    return { success: true, data: resData };
+    return { success: true, status: 'active', data: resData };
   } catch (error: any) {
     console.error('Error executing renewSubscriptionApi:', error);
     return { success: false, error: error?.message || 'Network error' };
@@ -324,8 +340,8 @@ export function generatePhpReceiverCode(_secretKey?: string): string {
 
 // 1. Strict Origin Allowlist (Never use wildcard '*' on authenticated endpoints)
 $allowedOrigins = [
-    'https://www.your-main-site.com',
-    'https://your-main-site.com',
+    'https://menu.alaareklam.com',
+    'https://alaareklam.com',
 ];
 $origin = isset($_SERVER['HTTP_ORIGIN']) ? $_SERVER['HTTP_ORIGIN'] : '';
 if (in_array($origin, $allowedOrigins, true)) {

@@ -255,7 +255,7 @@ export const SaaSPricingPlansManager: React.FC<SaaSPricingPlansManagerProps> = (
   };
 
   return (
-    <div className="space-y-6 animate-fadeIn text-right" dir="rtl">
+    <div className="space-y-6 animate-fadeIn text-start">
       
       {/* Top Banner Header */}
       <div className="bg-white text-slate-900 p-6 sm:p-7 rounded-3xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -584,7 +584,7 @@ export const SaaSPricingPlansManager: React.FC<SaaSPricingPlansManagerProps> = (
 
       {/* EDIT PLAN MODAL */}
       {editingPlan && (
-        <div className="fixed inset-0 z-[150] bg-white/80 backdrop-blur-md flex items-center justify-center p-4 py-6 overflow-y-auto animate-fadeIn text-right" dir="rtl">
+        <div className="fixed inset-0 z-[150] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 py-6 overflow-y-auto animate-fadeIn text-start">
           <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 my-auto">
             
             <div className="flex items-center justify-between border-b pb-3">

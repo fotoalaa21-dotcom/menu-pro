@@ -4,9 +4,11 @@ import {
   Eye, EyeOff, Utensils, Globe, ShieldCheck, ArrowRight, Zap, Check,
   CreditCard, MapPin, Building2, Phone, Mail, Lock
 } from 'lucide-react';
-import { User } from 'firebase/auth';
+import { User, createUserWithEmailAndPassword, sendEmailVerification } from 'firebase/auth';
 import { SaaSTenant, SiteSettings } from '../types';
 import {
+  auth,
+  logOutFirebase,
   signInWithGoogle,
   consumeGoogleRedirectResult,
   clearGoogleRedirectResult,
@@ -19,6 +21,7 @@ interface RegisterViewProps {
     email: string;
     phone: string;
     password?: string;
+    ownerUid?: string;
     plan: string;
     price: number;
     type: 'شهري' | 'سنوي';
@@ -99,8 +102,6 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
     setEmail(userEmail);
     if (!businessName) setBusinessName(gStoreName);
     if (user.phoneNumber && !phone) setPhone(user.phoneNumber);
-    if (!password) setPassword('GoogleAuth@2026');
-    if (!confirmPassword) setConfirmPassword('GoogleAuth@2026');
 
     const isDirect = subscriptionChoice !== 'trial';
     const planTitle = subscriptionChoice === 'pro' 
@@ -120,7 +121,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         name: gStoreName,
         email: userEmail,
         phone: phone.trim() || user.phoneNumber || '+90 555 000 0000',
-        password: password.trim() || 'GoogleAuth@2026',
+        ownerUid: user.uid,
         plan: planTitle,
         price: planPrice,
         type: planType,
@@ -185,7 +186,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
       });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
@@ -206,8 +207,8 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
       setErrorMsg('يرجى إدخال بريد إلكتروني صحيح');
       return;
     }
-    if (!password || password.length < 4) {
-      setErrorMsg('يرجى إدخال كلمة مرور مكونة من 4 أحرف أو أرقام على الأقل');
+    if (!password || password.length < 6) {
+      setErrorMsg('يرجى إدخال كلمة مرور مكونة من 6 أحرف أو أرقام على الأقل');
       return;
     }
     if (confirmPassword && password !== confirmPassword) {
@@ -216,6 +217,24 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
     }
 
     setIsLoading(true);
+    let createdUid = '';
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password.trim());
+      createdUid = cred.user.uid;
+      await sendEmailVerification(cred.user).catch(() => {});
+      await logOutFirebase();
+    } catch (authErr: any) {
+      setIsLoading(false);
+      const code = String(authErr?.code || '');
+      if (code === 'auth/email-already-in-use') {
+        setErrorMsg('هذا البريد الإلكتروني مسجل مسبقاً. يمكنك تسجيل الدخول مباشرة.');
+      } else if (code === 'auth/weak-password') {
+        setErrorMsg('كلمة المرور ضعيفة جداً؛ يرجى اختيار 6 أحرف على الأقل.');
+      } else {
+        setErrorMsg('تعذر إنشاء الحساب في خدمة التوثيق حالياً. حاول مرة أخرى.');
+      }
+      return;
+    }
 
     const cleanSlug = effectiveSlug || `store-${Date.now().toString().slice(-4)}`;
     const isDirect = subscriptionChoice !== 'trial';
@@ -230,32 +249,30 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
     const planPrice = subscriptionChoice === 'pro' ? 399 : subscriptionChoice === 'plus' ? 275 : subscriptionChoice === 'lite' ? 120 : 0;
     const planType = subscriptionChoice === 'trial' ? 'شهري' : 'سنوي';
 
-    setTimeout(() => {
-      setIsLoading(false);
-      setSuccessMsg(
-        isDirect 
-          ? `🎉 تم تسجيل مطعم "${cleanName}" بنجاح! جاري نقلك لإتمام الاشتراك المباشر...` 
-          : `🎉 أهلاً بك! تم تفعيل حساب مطعم "${cleanName}" وبدء الفترة التجريبية 7 أيام مجاناً بنجاح!`
-      );
+    setIsLoading(false);
+    setSuccessMsg(
+      isDirect
+        ? `🎉 تم تسجيل مطعم "${cleanName}" وإرسال رابط تأكيد البريد الإلكتروني! يرجى تأكيد بريدك ثم تسجيل الدخول.`
+        : `🎉 تم إنشاء حساب مطعم "${cleanName}" وإرسال رابط تأكيد البريد الإلكتروني إلى (${cleanEmail}).`
+    );
 
-      setTimeout(() => {
-        onRegisterSuccess({
-          name: cleanName,
-          email: cleanEmail,
-          phone: cleanPhone,
-          password: password.trim(),
-          plan: planTitle,
-          price: planPrice,
-          type: planType,
-          slug: cleanSlug,
-          country,
-          city,
-          businessType,
-          languages: supportedLanguages,
-          isDirectPurchase: isDirect
-        });
-      }, 600);
-    }, 400);
+    setTimeout(() => {
+      onRegisterSuccess({
+        name: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone,
+        ownerUid: createdUid,
+        plan: planTitle,
+        price: planPrice,
+        type: planType,
+        slug: cleanSlug,
+        country,
+        city,
+        businessType,
+        languages: supportedLanguages,
+        isDirectPurchase: isDirect
+      });
+    }, 600);
   };
 
   return (
