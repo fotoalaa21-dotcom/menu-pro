@@ -50,12 +50,7 @@ export const SubscriptionCheckoutPage: React.FC<SubscriptionCheckoutPageProps> =
     city: 'إسطنبول'
   });
 
-  const [paymentMethod, setPaymentMethod] = useState<'card' | 'apple' | 'bank'>('card');
-  const [cardHolder, setCardHolder] = useState('');
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [cardCvc, setCardCvc] = useState('');
-  const [saveCardForFuture, setSaveCardForFuture] = useState(true);
+  const [paymentMethod, setPaymentMethod] = useState<'card' | 'apple' | 'bank'>('bank');
 
   const [receiptImage, setReceiptImage] = useState<string | null>(null);
   const [receiptFileName, setReceiptFileName] = useState<string>('');
@@ -79,22 +74,6 @@ export const SubscriptionCheckoutPage: React.FC<SubscriptionCheckoutPageProps> =
   const totalMonths = billingCycle === 'yearly' ? 12 : 1;
   const rawSubtotal = basePricePerMonth * totalMonths;
   const finalTotal = rawSubtotal;
-
-  const handleCardNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    let value = e.target.value.replace(/\D/g, '');
-    if (value.length > 16) value = value.slice(0, 16);
-    const formatted = value.match(/.{1,4}/g)?.join(' ') || value;
-    setCardNumber(formatted);
-  };
-
-  const handleExpiryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    let value = e.target.value.replace(/\D/g, '');
-    if (value.length > 4) value = value.slice(0, 4);
-    if (value.length >= 3) {
-      value = `${value.slice(0, 2)}/${value.slice(2)}`;
-    }
-    setCardExpiry(value);
-  };
 
   const handleReceiptUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -159,23 +138,34 @@ export const SubscriptionCheckoutPage: React.FC<SubscriptionCheckoutPageProps> =
       });
 
       const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setIsProcessing(false);
+        showNotification(data?.error || data?.message || 'تعذر إرسال طلب الاشتراك للسيرفر. يرجى المحاولة لاحقاً.');
+        return;
+      }
+
+      const isPendingApproval = res.status === 202 || data?.status === 'pending' || paymentMethod === 'bank';
       setIsProcessing(false);
       setIsSuccess(true);
-      const invNumber = `INV-${Math.floor(100000 + Math.random() * 900000)}`;
+      const invNumber = data?.invoiceNumber || `INV-${Math.floor(100000 + Math.random() * 900000)}`;
       setConfirmedDetails({
         planName: selectedPlan.name,
         cycle: billingCycle === 'yearly' ? 'اشتراك سنوي' : 'اشتراك شهري',
         total: finalTotal,
         invoiceNumber: invNumber,
         paymentMethod,
-        isPendingBank: true,
+        isPendingBank: isPendingApproval,
         receiptImage,
         date: new Date().toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: 'long', day: 'numeric' })
       });
 
       try { soundEngine.playCashRegisterSound(); } catch { /* silent */ }
       onCompleteSubscription(selectedPlan.id, billingCycle, subscriberInfo);
-      showNotification('تم إرسال طلب الاشتراك بنجاح وهو بانتظار موافقة الإدارة (Pending).');
+      showNotification(
+        isPendingApproval
+          ? 'تم إرسال طلب الاشتراك بنجاح وهو بانتظار موافقة الإدارة (Pending).'
+          : 'تم إرسال طلب الاشتراك بنجاح.'
+      );
     } catch (err: any) {
       setIsProcessing(false);
       showNotification(err?.message || 'تعذر إرسال طلب الاشتراك للسيرفر.');
@@ -593,93 +583,14 @@ export const SubscriptionCheckoutPage: React.FC<SubscriptionCheckoutPageProps> =
             </div>
 
             {paymentMethod === 'card' && (
-              <div className="space-y-3.5 bg-slate-50 p-4 sm:p-5 rounded-xl border border-slate-200 text-xs">
-                <div>
-                  <label className="block text-slate-900 font-bold mb-1.5">
-                    الاسم المطبوع على البطاقة:
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={cardHolder}
-                    onChange={(e) => setCardHolder(e.target.value.toUpperCase())}
-                    placeholder="NAME ON CARD"
-                    className="w-full p-2.5 bg-white border border-slate-200 focus:border-[#D97706] rounded-xl font-bold uppercase text-slate-900 focus:outline-none"
-                  />
+              <div className="bg-slate-50 text-slate-900 border border-slate-200 p-5 rounded-xl text-center space-y-2.5">
+                <div className="w-11 h-11 bg-[#5A2D82] text-amber-300 rounded-xl flex items-center justify-center mx-auto">
+                  <ShieldCheck className="w-5 h-5" />
                 </div>
-
-                <div>
-                  <div className="flex justify-between items-center mb-1.5">
-                    <label className="text-slate-900 font-bold">
-                      رقم البطاقة (16 رقم):
-                    </label>
-                    <span className="text-[10px] text-[#64748B] font-bold flex items-center gap-1">
-                      <span>Visa</span> • <span>Mastercard</span> • <span>Mada</span>
-                    </span>
-                  </div>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      required
-                      value={cardNumber}
-                      onChange={handleCardNumberChange}
-                      placeholder="4532 •••• •••• 8892"
-                      className="w-full p-2.5 bg-white border border-slate-200 focus:border-[#D97706] rounded-xl font-mono text-slate-900 font-black tracking-widest pl-10 focus:outline-none dir-ltr text-left"
-                    />
-                    <CreditCard className="w-4 h-4 text-[#64748B] absolute left-3 top-3 pointer-events-none" />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-slate-900 font-bold mb-1.5">
-                      تاريخ الانتهاء:
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={5}
-                      value={cardExpiry}
-                      onChange={handleExpiryChange}
-                      placeholder="MM/YY"
-                      className="w-full p-2.5 bg-white border border-slate-200 focus:border-[#D97706] rounded-xl font-mono text-center font-bold text-slate-900 focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between items-center mb-1.5">
-                      <label className="text-slate-900 font-bold">
-                        رمز الأمان (CVC):
-                      </label>
-                      <span className="text-[10px] text-[#64748B]">3 أرقام</span>
-                    </div>
-                    <div className="relative">
-                      <input
-                        type="password"
-                        required
-                        maxLength={4}
-                        value={cardCvc}
-                        onChange={(e) => setCardCvc(e.target.value.replace(/\D/g, ''))}
-                        placeholder="•••"
-                        className="w-full p-2.5 bg-white border border-slate-200 focus:border-[#D97706] rounded-xl font-mono text-center font-bold text-slate-900 focus:outline-none"
-                      />
-                      <Lock className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-3 pointer-events-none" />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    type="checkbox"
-                    id="save-card-cb"
-                    checked={saveCardForFuture}
-                    onChange={(e) => setSaveCardForFuture(e.target.checked)}
-                    className="w-4 h-4 rounded accent-[#D97706] cursor-pointer"
-                  />
-                  <label htmlFor="save-card-cb" className="text-[#475569] text-[11px] font-medium cursor-pointer">
-                    حفظ البطاقة لتجديد الاشتراك تلقائياً دون انقطاع الخدمة (يمكنك الإلغاء في أي وقت).
-                  </label>
-                </div>
+                <h4 className="font-black text-sm text-slate-900">دفع إلكتروني آمن عبر بوابة الدفع المعتمدة</h4>
+                <p className="text-xs text-[#475569] max-w-md mx-auto leading-relaxed">
+                  لا نقوم بجمع أو تخزين أرقام البطاقات أو رمز الأمان (CVC) داخل الموقع. عند إرسال الطلب سيتم إنشاء فاتورة قيد المراجعة وتحويلك إلى رابط الدفع المشفر من مزود الخدمة المعتمد.
+                </p>
               </div>
             )}
 

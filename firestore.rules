@@ -7,18 +7,18 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Core identity & verification helpers
+    // Core identity & verification helpers (using safe .get() for all optional token/doc fields)
     function isSignedIn() {
       return request.auth != null;
     }
 
     function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn() && request.auth.token.get('email_verified', false) == true;
     }
 
     // Single authoritative Super Admin identity (verified email only)
     function isSuperAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'fotoalaa21@gmail.com';
+      return isVerifiedUser() && request.auth.token.get('email', '') == 'fotoalaa21@gmail.com';
     }
 
     function isResourceOwner(userId) {
@@ -27,22 +27,22 @@ service cloud.firestore {
 
     // Strict tenant ownership check against document's ownerUid field
     function isTenantOwner(data) {
+      let owner = data.get('ownerUid', '');
       return isVerifiedUser() &&
-        ('ownerUid' in data) &&
-        data.ownerUid is string &&
-        data.ownerUid.size() >= 1 &&
-        data.ownerUid.size() <= 128 &&
-        data.ownerUid == request.auth.uid;
+        owner is string &&
+        owner.size() >= 1 &&
+        owner.size() <= 128 &&
+        owner == request.auth.uid;
     }
 
     function keepsOwnerUidImmutable() {
-      return request.resource.data.ownerUid == resource.data.ownerUid &&
-        request.resource.data.ownerUid == request.auth.uid;
+      return request.resource.data.get('ownerUid', '') == resource.data.get('ownerUid', '') &&
+        request.resource.data.get('ownerUid', '') == request.auth.uid;
     }
 
     function keepsOwnerAndRestaurantImmutable() {
-      return (!('ownerUid' in resource.data) || request.resource.data.ownerUid == resource.data.ownerUid) &&
-        (!('restaurantId' in resource.data) || request.resource.data.restaurantId == resource.data.restaurantId);
+      return request.resource.data.get('ownerUid', '') == resource.data.get('ownerUid', '') &&
+        request.resource.data.get('restaurantId', '') == resource.data.get('restaurantId', '');
     }
 
     // Strict ownership check against the target restaurant document
@@ -53,21 +53,23 @@ service cloud.firestore {
         rid.size() <= 64 &&
         rid.matches('^[a-zA-Z0-9._-]+$') &&
         exists(/databases/$(database)/documents/restaurants/$(rid)) &&
-        get(/databases/$(database)/documents/restaurants/$(rid)).data.ownerUid == request.auth.uid;
+        get(/databases/$(database)/documents/restaurants/$(rid)).data.get('ownerUid', '') == request.auth.uid;
     }
 
     // Scoped staff custom token verification (minted by /api/staff/login or /api/auth/pin-login)
     function isStaffForRestaurant(rid) {
+      let tokenRole = request.auth.token.get('role', '');
+      let tokenRestId = request.auth.token.get('restaurantId', '');
+      let tokenSlug = request.auth.token.get('tenantSlug', '');
       return isSignedIn() &&
         rid is string &&
         rid.size() >= 1 &&
         rid.size() <= 64 &&
         ('staffAuth' in request.auth.token || 'pinAuth' in request.auth.token) &&
-        ('role' in request.auth.token) &&
-        request.auth.token.role in ['admin', 'manager', 'cashier', 'waiter', 'kitchen', 'delivery', 'staff'] &&
+        tokenRole in ['admin', 'manager', 'cashier', 'waiter', 'kitchen', 'delivery', 'staff'] &&
         (
-          (('restaurantId' in request.auth.token) && request.auth.token.restaurantId is string && request.auth.token.restaurantId == rid) ||
-          (('tenantSlug' in request.auth.token) && request.auth.token.tenantSlug is string && request.auth.token.tenantSlug == rid)
+          (tokenRestId is string && tokenRestId == rid) ||
+          (tokenSlug is string && tokenSlug == rid)
         );
     }
 
@@ -97,9 +99,14 @@ service cloud.firestore {
 
     function isValidOrderCreate() {
       let d = request.resource.data;
-      let isCreatingOwnOrder = isVerifiedUser() && ('ownerUid' in d) && d.ownerUid == request.auth.uid;
-      let isCreatingAsStaff = ('restaurantId' in d) && isStaffForRestaurant(d.restaurantId);
-      return d.keys().hasAll(['items', 'total', 'status']) &&
+      let ownerVal = d.get('ownerUid', '');
+      let userVal = d.get('userId', '');
+      let restVal = d.get('restaurantId', '');
+      let isCreatingOwnOrder = isVerifiedUser() && ownerVal != '' && ownerVal == request.auth.uid;
+      let isCreatingAsStaff = restVal != '' && isStaffForRestaurant(restVal);
+      return isSignedIn() &&
+        (isSuperAdmin() || isCreatingOwnOrder || isCreatingAsStaff) &&
+        d.keys().hasAll(['items', 'total', 'status']) &&
         d.keys().hasOnly([
           'id', 'userId', 'ownerUid', 'restaurantId', 'table', 'items', 'total', 'totalAmountTL',
           'status', 'type', 'orderType', 'time', 'notes',
@@ -108,11 +115,11 @@ service cloud.firestore {
           'assignedDriver', 'driverAssignedAt',
           'isWhatsAppOrder', 'orderSource', 'idempotencyKey', 'statusVersion', 'orderNumber', 'updatedAt'
         ]) &&
-        (!('userId' in d) || (isSignedIn() && d.userId == request.auth.uid)) &&
-        (!('ownerUid' in d) || isSuperAdmin() || isCreatingOwnOrder || isCreatingAsStaff) &&
+        (userVal == '' || userVal == request.auth.uid) &&
+        (ownerVal == '' || isSuperAdmin() || isCreatingOwnOrder || isCreatingAsStaff) &&
         (d.items is list && d.items.size() >= 1 && d.items.size() <= 100 && d.items[0] is map) &&
         ((d.total is int || d.total is float) && d.total >= 0 && d.total <= 1000000) &&
-        (!('totalAmountTL' in d) || ((d.totalAmountTL is int || d.totalAmountTL is float) && d.totalAmountTL >= 0 && d.totalAmountTL <= 1000000)) &&
+        isOptionalNumber(d, 'totalAmountTL', 0, 1000000) &&
         (
           (d.status in ['pending', 'preparing']) ||
           (d.status == 'delivered' && (isSuperAdmin() || isCreatingOwnOrder || isCreatingAsStaff))
@@ -145,23 +152,41 @@ service cloud.firestore {
 
     function isValidWaiterCallCreate() {
       let d = request.resource.data;
-      let isOwnOrStaff = (isVerifiedUser() && ('ownerUid' in d) && d.ownerUid == request.auth.uid) ||
-        (('restaurantId' in d) && isStaffForRestaurant(d.restaurantId));
+      let ownerVal = d.get('ownerUid', '');
+      let restVal = d.get('restaurantId', '');
+      let isOwnOrStaff = (isVerifiedUser() && ownerVal != '' && ownerVal == request.auth.uid) ||
+        (restVal != '' && isStaffForRestaurant(restVal));
       return d.keys().hasAll(['table', 'time']) &&
         d.keys().hasOnly(['table', 'time', 'reason', 'ownerUid', 'restaurantId']) &&
-        (!('ownerUid' in d) || isSuperAdmin() || isOwnOrStaff) &&
+        (ownerVal == '' || isSuperAdmin() || isOwnOrStaff) &&
         isNonEmptyString(d.table, 60) &&
         isNonEmptyString(d.time, 60) &&
         isOptionalString(d, 'restaurantId', 64) &&
         isOptionalString(d, 'reason', 200);
     }
 
+    function isValidWaiterCallUpdate() {
+      let d = request.resource.data;
+      let changed = d.diff(resource.data).affectedKeys();
+      return keepsOwnerAndRestaurantImmutable() &&
+        changed.hasOnly(['status', 'reason', 'table', 'time', 'handledBy', 'handledAt', 'updatedAt']) &&
+        isOptionalString(d, 'status', 40) &&
+        isOptionalString(d, 'reason', 200) &&
+        isOptionalString(d, 'table', 60) &&
+        isOptionalString(d, 'time', 60) &&
+        isOptionalString(d, 'handledBy', 120) &&
+        isOptionalString(d, 'handledAt', 64) &&
+        isOptionalString(d, 'updatedAt', 64);
+    }
+
     function isValidBookingCreate() {
       let d = request.resource.data;
+      let userVal = d.get('userId', '');
+      let ownerVal = d.get('ownerUid', '');
       return d.keys().hasAll(['customerName', 'customerPhone', 'date', 'time']) &&
         d.keys().hasOnly(['id', 'userId', 'ownerUid', 'restaurantId', 'customerName', 'customerPhone', 'date', 'time', 'guestCount', 'service', 'status', 'notes']) &&
-        (!('userId' in d) || (isSignedIn() && d.userId == request.auth.uid)) &&
-        (!('ownerUid' in d) || isSuperAdmin()) &&
+        (userVal == '' || (isSignedIn() && userVal == request.auth.uid)) &&
+        (ownerVal == '' || isSuperAdmin()) &&
         (!('status' in d) || d.status == 'pending') &&
         isOptionalString(d, 'id', 128) &&
         isOptionalString(d, 'restaurantId', 64) &&
@@ -169,16 +194,39 @@ service cloud.firestore {
         isNonEmptyString(d.customerPhone, 40) &&
         isNonEmptyString(d.date, 40) &&
         isNonEmptyString(d.time, 40) &&
-        (!('guestCount' in d) || ((d.guestCount is int || d.guestCount is float) && d.guestCount >= 1 && d.guestCount <= 100)) &&
+        isOptionalNumber(d, 'guestCount', 1, 100) &&
         isOptionalString(d, 'service', 120) &&
         isOptionalString(d, 'notes', 400);
     }
 
+    // Independent booking update validator (never shares order update fields)
+    function isValidBookingStatusPayload() {
+      let d = request.resource.data;
+      let changed = d.diff(resource.data).affectedKeys();
+      return changed.hasOnly(['status', 'date', 'time', 'guestCount', 'service', 'notes', 'updatedAt']) &&
+        (!('status' in changed) || d.status in ['pending', 'confirmed', 'completed', 'cancelled', 'no_show']) &&
+        isOptionalString(d, 'date', 40) &&
+        isOptionalString(d, 'time', 40) &&
+        isOptionalNumber(d, 'guestCount', 1, 100) &&
+        isOptionalString(d, 'service', 120) &&
+        isOptionalString(d, 'notes', 400) &&
+        isOptionalString(d, 'updatedAt', 64);
+    }
+
+    function isValidOwnerBookingUpdate() {
+      return keepsOwnerUidImmutable() && isValidBookingStatusPayload();
+    }
+
+    function isValidStaffBookingUpdate() {
+      return keepsOwnerAndRestaurantImmutable() && isValidBookingStatusPayload();
+    }
+
     function isValidServiceRequestCreate() {
       let d = request.resource.data;
+      let userVal = d.get('userId', '');
       return d.keys().hasAll(['name', 'phone']) &&
         d.keys().hasOnly(['id', 'userId', 'name', 'phone', 'email', 'message', 'serviceType', 'createdAt']) &&
-        (!('userId' in d) || (isSignedIn() && d.userId == request.auth.uid)) &&
+        (userVal == '' || (isSignedIn() && userVal == request.auth.uid)) &&
         isOptionalString(d, 'id', 128) &&
         isNonEmptyString(d.name, 120) &&
         isNonEmptyString(d.phone, 40) &&
@@ -199,7 +247,7 @@ service cloud.firestore {
         isOptionalString(d, 'date', 60) &&
         isOptionalString(d, 'orderId', 128) &&
         isOptionalString(d, 'photoUrl', 500) &&
-        (!('approved' in d) || d.approved == false);
+        d.get('approved', false) == false;
     }
 
     // Tenant owner safe profile update validation (cannot modify ownerUid, billing, plan, or approval flags)
@@ -233,13 +281,14 @@ service cloud.firestore {
 
     function isValidMenuEntityWriteByOwner() {
       let d = request.resource.data;
+      let ownerVal = d.get('ownerUid', '');
+      let restVal = d.get('restaurantId', '');
       return isVerifiedUser() &&
-        ('ownerUid' in d) &&
-        d.ownerUid == request.auth.uid &&
-        ('restaurantId' in d) &&
-        d.restaurantId is string &&
-        d.restaurantId.size() >= 1 &&
-        d.restaurantId.size() <= 64 &&
+        ownerVal is string &&
+        ownerVal == request.auth.uid &&
+        restVal is string &&
+        restVal.size() >= 1 &&
+        restVal.size() <= 64 &&
         d.keys().hasOnly([
           'id', 'ownerUid', 'restaurantId', 'name', 'nameAr', 'nameEn', 'nameTr',
           'desc', 'descAr', 'descEn', 'descTr', 'description', 'category', 'categoryId',
@@ -290,7 +339,7 @@ service cloud.firestore {
         (!('variants' in d) || (d.variants is list && d.variants.size() <= 100)) &&
         (!('items' in d) || (d.items is list && d.items.size() <= 1000)) &&
         (!('categories' in d) || (d.categories is list && d.categories.size() <= 200)) &&
-        ownsRestaurant(d.restaurantId);
+        ownsRestaurant(restVal);
     }
 
     function isValidRestaurantOwnerUpdate() {
@@ -364,11 +413,56 @@ service cloud.firestore {
 
     function isSafeUserSelfWrite() {
       let d = request.resource.data;
-      return !('isSuperAdmin' in d) &&
-        !('isAdmin' in d) &&
-        !('role' in d) &&
-        !('subscriptionStatus' in d) &&
-        !('isApprovedByAdmin' in d);
+      return isVerifiedUser() &&
+        d.keys().hasOnly([
+          'uid', 'displayName', 'name', 'photoURL', 'photoUrl', 'email',
+          'phone', 'locale', 'language', 'theme', 'preferences',
+          'notificationsEnabled', 'createdAt', 'updatedAt', 'lastLoginAt'
+        ]) &&
+        (!('uid' in d) || d.get('uid', '') == request.auth.uid) &&
+        isOptionalString(d, 'uid', 128) &&
+        isOptionalString(d, 'displayName', 120) &&
+        isOptionalString(d, 'name', 120) &&
+        isOptionalString(d, 'photoURL', 500) &&
+        isOptionalString(d, 'photoUrl', 500) &&
+        isOptionalString(d, 'email', 160) &&
+        isOptionalString(d, 'phone', 40) &&
+        isOptionalString(d, 'locale', 16) &&
+        isOptionalString(d, 'language', 16) &&
+        isOptionalString(d, 'theme', 32) &&
+        isOptionalString(d, 'createdAt', 64) &&
+        isOptionalString(d, 'updatedAt', 64) &&
+        isOptionalString(d, 'lastLoginAt', 64) &&
+        isOptionalBool(d, 'notificationsEnabled') &&
+        (!('preferences' in d) || (d.preferences is map && d.preferences.keys().size() <= 30));
+    }
+
+    function isSafeUserUploadWrite(userId) {
+      let d = request.resource.data;
+      return isVerifiedUser() &&
+        isResourceOwner(userId) &&
+        d.keys().hasOnly([
+          'id', 'ownerUid', 'userId', 'name', 'fileName', 'url', 'storagePath',
+          'mimeType', 'contentType', 'size', 'folder', 'width', 'height',
+          'createdAt', 'updatedAt'
+        ]) &&
+        (!('ownerUid' in d) || d.get('ownerUid', '') == request.auth.uid) &&
+        (!('userId' in d) || d.get('userId', '') == request.auth.uid) &&
+        isOptionalString(d, 'id', 128) &&
+        isOptionalString(d, 'ownerUid', 128) &&
+        isOptionalString(d, 'userId', 128) &&
+        isOptionalString(d, 'name', 160) &&
+        isOptionalString(d, 'fileName', 160) &&
+        isOptionalString(d, 'url', 500) &&
+        isOptionalString(d, 'storagePath', 240) &&
+        isOptionalString(d, 'mimeType', 80) &&
+        isOptionalString(d, 'contentType', 80) &&
+        isOptionalString(d, 'folder', 120) &&
+        isOptionalString(d, 'createdAt', 64) &&
+        isOptionalString(d, 'updatedAt', 64) &&
+        isOptionalNumber(d, 'size', 0, 20971520) &&
+        isOptionalNumber(d, 'width', 0, 10000) &&
+        isOptionalNumber(d, 'height', 0, 10000);
     }
 
     function isValidSiteSettingsOwnerUpdate() {
@@ -419,10 +513,10 @@ service cloud.firestore {
       return keepsOwnerAndRestaurantImmutable() && isValidOrderStatusPayload();
     }
 
-    // 1. Storefront Public Assets & Configs (Public read, Super Admin or owning tenant write)
+    // 1. Site Settings (contains contact/config PII — restricted read to Super Admin or owning tenant)
     match /site_settings/{docId} {
-      allow get: if isValidId(docId);
-      allow list: if true;
+      allow get: if isValidId(docId) && (isSuperAdmin() || isTenantOwner(resource.data));
+      allow list: if isSuperAdmin() || (isVerifiedUser() && resource.data.get('ownerUid', '') == request.auth.uid);
       allow create, delete: if isSuperAdmin() && isValidId(docId);
       allow update: if isValidId(docId) && (
         isSuperAdmin() ||
@@ -430,17 +524,17 @@ service cloud.firestore {
       );
     }
 
-    // 2. Strict User Isolation: Prevents User A from reading or modifying User B's data or self-assigning admin roles
+    // 2. Strict User Isolation: verified email, strict key allowlist & bounds, prevents role escalation
     match /users/{userId}/{allPaths=**} {
-      allow read: if isValidId(userId) && (isResourceOwner(userId) || isSuperAdmin());
+      allow read: if isValidId(userId) && (isSuperAdmin() || (isVerifiedUser() && isResourceOwner(userId)));
       allow create, update: if isValidId(userId) && (isSuperAdmin() || (isResourceOwner(userId) && isSafeUserSelfWrite()));
-      allow delete: if isValidId(userId) && (isResourceOwner(userId) || isSuperAdmin());
+      allow delete: if isValidId(userId) && (isSuperAdmin() || (isVerifiedUser() && isResourceOwner(userId)));
     }
 
-    // 3. Merchant configs: Public get for storefront slug lookup, owner-scoped update, Super Admin full control
+    // 3. Merchant Configs (contains PII/billing fields — restricted read to Super Admin or owning tenant)
     match /merchant_configs/{merchantId} {
-      allow get: if isValidId(merchantId);
-      allow list: if isSuperAdmin() || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid);
+      allow get: if isValidId(merchantId) && (isSuperAdmin() || isTenantOwner(resource.data));
+      allow list: if isSuperAdmin() || (isVerifiedUser() && resource.data.get('ownerUid', '') == request.auth.uid);
       allow create, delete: if isSuperAdmin() && isValidId(merchantId);
       allow update: if isValidId(merchantId) && (
         isSuperAdmin() ||
@@ -448,9 +542,10 @@ service cloud.firestore {
       );
     }
 
-    // 4. User Uploads / Images Directory Metadata Isolation
+    // 4. User Uploads / Images Directory Metadata Isolation (verified email, hasOnly & size bounds)
     match /user_uploads/{userId}/{allPaths=**} {
-      allow read, write: if isValidId(userId) && (isResourceOwner(userId) || isSuperAdmin());
+      allow read, delete: if isValidId(userId) && (isSuperAdmin() || (isVerifiedUser() && isResourceOwner(userId)));
+      allow create, update: if isValidId(userId) && (isSuperAdmin() || isSafeUserUploadWrite(userId));
     }
 
     // 5. Master Admin Only Platform Collections
@@ -468,22 +563,23 @@ service cloud.firestore {
     match /menu_items/{itemId} {
       allow get: if isValidId(itemId);
       allow list: if true;
-      allow create: if isValidId(itemId) && (isSuperAdmin() || (isVerifiedUser() && isValidMenuEntityWriteByOwner() && ownsRestaurant(request.resource.data.restaurantId)));
-      allow update: if isValidId(itemId) && (isSuperAdmin() || (isTenantOwner(resource.data) && keepsOwnerUidImmutable() && isValidMenuEntityWriteByOwner() && ownsRestaurant(request.resource.data.restaurantId)));
-      allow delete: if isValidId(itemId) && (isSuperAdmin() || (isTenantOwner(resource.data) && ownsRestaurant(resource.data.restaurantId)));
+      allow create: if isValidId(itemId) && (isSuperAdmin() || (isVerifiedUser() && isValidMenuEntityWriteByOwner() && ownsRestaurant(request.resource.data.get('restaurantId', ''))));
+      allow update: if isValidId(itemId) && (isSuperAdmin() || (isTenantOwner(resource.data) && keepsOwnerUidImmutable() && isValidMenuEntityWriteByOwner() && ownsRestaurant(request.resource.data.get('restaurantId', ''))));
+      allow delete: if isValidId(itemId) && (isSuperAdmin() || (isTenantOwner(resource.data) && ownsRestaurant(resource.data.get('restaurantId', ''))));
     }
 
     match /categories/{categoryId} {
       allow get: if isValidId(categoryId);
       allow list: if true;
-      allow create: if isValidId(categoryId) && (isSuperAdmin() || (isVerifiedUser() && isValidMenuEntityWriteByOwner() && ownsRestaurant(request.resource.data.restaurantId)));
-      allow update: if isValidId(categoryId) && (isSuperAdmin() || (isTenantOwner(resource.data) && keepsOwnerUidImmutable() && isValidMenuEntityWriteByOwner() && ownsRestaurant(request.resource.data.restaurantId)));
-      allow delete: if isValidId(categoryId) && (isSuperAdmin() || (isTenantOwner(resource.data) && ownsRestaurant(resource.data.restaurantId)));
+      allow create: if isValidId(categoryId) && (isSuperAdmin() || (isVerifiedUser() && isValidMenuEntityWriteByOwner() && ownsRestaurant(request.resource.data.get('restaurantId', ''))));
+      allow update: if isValidId(categoryId) && (isSuperAdmin() || (isTenantOwner(resource.data) && keepsOwnerUidImmutable() && isValidMenuEntityWriteByOwner() && ownsRestaurant(request.resource.data.get('restaurantId', ''))));
+      allow delete: if isValidId(categoryId) && (isSuperAdmin() || (isTenantOwner(resource.data) && ownsRestaurant(resource.data.get('restaurantId', ''))));
     }
 
+    // Restaurants collection holds PII & subscription/billing metadata — restricted read to Super Admin or owning tenant
     match /restaurants/{restaurantId} {
-      allow get: if isValidId(restaurantId);
-      allow list: if true;
+      allow get: if isValidId(restaurantId) && (isSuperAdmin() || isTenantOwner(resource.data));
+      allow list: if isSuperAdmin() || (isVerifiedUser() && resource.data.get('ownerUid', '') == request.auth.uid);
       allow create, delete: if isSuperAdmin() && isValidId(restaurantId);
       allow update: if isValidId(restaurantId) && (
         isSuperAdmin() ||
@@ -494,23 +590,23 @@ service cloud.firestore {
     match /menus/{menuId} {
       allow get: if isValidId(menuId);
       allow list: if true;
-      allow create: if isValidId(menuId) && (isSuperAdmin() || (isVerifiedUser() && isValidMenuEntityWriteByOwner() && ownsRestaurant(request.resource.data.restaurantId)));
-      allow update: if isValidId(menuId) && (isSuperAdmin() || (isTenantOwner(resource.data) && keepsOwnerUidImmutable() && isValidMenuEntityWriteByOwner() && ownsRestaurant(request.resource.data.restaurantId)));
-      allow delete: if isValidId(menuId) && (isSuperAdmin() || (isTenantOwner(resource.data) && ownsRestaurant(resource.data.restaurantId)));
+      allow create: if isValidId(menuId) && (isSuperAdmin() || (isVerifiedUser() && isValidMenuEntityWriteByOwner() && ownsRestaurant(request.resource.data.get('restaurantId', ''))));
+      allow update: if isValidId(menuId) && (isSuperAdmin() || (isTenantOwner(resource.data) && keepsOwnerUidImmutable() && isValidMenuEntityWriteByOwner() && ownsRestaurant(request.resource.data.get('restaurantId', ''))));
+      allow delete: if isValidId(menuId) && (isSuperAdmin() || (isTenantOwner(resource.data) && ownsRestaurant(resource.data.get('restaurantId', ''))));
     }
 
     match /addons/{addonId} {
       allow get: if isValidId(addonId);
       allow list: if true;
-      allow create: if isValidId(addonId) && (isSuperAdmin() || (isVerifiedUser() && isValidMenuEntityWriteByOwner() && ownsRestaurant(request.resource.data.restaurantId)));
-      allow update: if isValidId(addonId) && (isSuperAdmin() || (isTenantOwner(resource.data) && keepsOwnerUidImmutable() && isValidMenuEntityWriteByOwner() && ownsRestaurant(request.resource.data.restaurantId)));
-      allow delete: if isValidId(addonId) && (isSuperAdmin() || (isTenantOwner(resource.data) && ownsRestaurant(resource.data.restaurantId)));
+      allow create: if isValidId(addonId) && (isSuperAdmin() || (isVerifiedUser() && isValidMenuEntityWriteByOwner() && ownsRestaurant(request.resource.data.get('restaurantId', ''))));
+      allow update: if isValidId(addonId) && (isSuperAdmin() || (isTenantOwner(resource.data) && keepsOwnerUidImmutable() && isValidMenuEntityWriteByOwner() && ownsRestaurant(request.resource.data.get('restaurantId', ''))));
+      allow delete: if isValidId(addonId) && (isSuperAdmin() || (isTenantOwner(resource.data) && ownsRestaurant(resource.data.get('restaurantId', ''))));
     }
 
     // 7. SaaS Tenants Registry (Super Admin full access; Owner can read/edit safe profile fields of OWN tenant only)
     match /tenants/{tenantId} {
       allow get: if isValidId(tenantId) && (isSuperAdmin() || isTenantOwner(resource.data));
-      allow list: if isSuperAdmin() || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid);
+      allow list: if isSuperAdmin() || (isVerifiedUser() && resource.data.get('ownerUid', '') == request.auth.uid);
       allow create: if isSuperAdmin() && isValidId(tenantId);
       allow update: if isValidId(tenantId) && (
         isSuperAdmin() ||
@@ -519,35 +615,74 @@ service cloud.firestore {
       allow delete: if isSuperAdmin() && isValidId(tenantId);
     }
 
-    // 8. Customer Order Submissions & POS Transactions (PII isolated to Super Admin, owning tenant, scoped staff, or customer)
+    // 8. Customer Order Submissions & POS Transactions (no unauthenticated direct client create; guest orders go through /api/public/orders)
     match /orders/{orderId} {
-      allow get: if isValidId(orderId) && (isSuperAdmin() || isTenantOwner(resource.data) || (('restaurantId' in resource.data) && isStaffForRestaurant(resource.data.restaurantId)) || (isSignedIn() && resource.data.userId == request.auth.uid));
-      allow list: if isSuperAdmin() || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid) || (('restaurantId' in resource.data) && isStaffForRestaurant(resource.data.restaurantId)) || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create: if isValidId(orderId) && (isSuperAdmin() || isValidOrderCreate());
-      allow update: if isValidId(orderId) && (isSuperAdmin() || (isTenantOwner(resource.data) && isValidOwnerStatusUpdate()) || (('restaurantId' in resource.data) && isStaffForRestaurant(resource.data.restaurantId) && isValidStaffStatusUpdate()));
+      allow get: if isValidId(orderId) && (
+        isSuperAdmin() ||
+        isTenantOwner(resource.data) ||
+        (resource.data.get('restaurantId', '') != '' && isStaffForRestaurant(resource.data.get('restaurantId', ''))) ||
+        (isSignedIn() && resource.data.get('userId', '') != '' && resource.data.get('userId', '') == request.auth.uid)
+      );
+      allow list: if isSuperAdmin() ||
+        (isVerifiedUser() && resource.data.get('ownerUid', '') == request.auth.uid) ||
+        (resource.data.get('restaurantId', '') != '' && isStaffForRestaurant(resource.data.get('restaurantId', ''))) ||
+        (isSignedIn() && resource.data.get('userId', '') != '' && resource.data.get('userId', '') == request.auth.uid);
+      allow create: if isValidId(orderId) && isSignedIn() && (isSuperAdmin() || isValidOrderCreate());
+      allow update: if isValidId(orderId) && (
+        isSuperAdmin() ||
+        (isTenantOwner(resource.data) && isValidOwnerStatusUpdate()) ||
+        (resource.data.get('restaurantId', '') != '' && isStaffForRestaurant(resource.data.get('restaurantId', '')) && isValidStaffStatusUpdate())
+      );
       allow delete: if isSuperAdmin() && isValidId(orderId);
     }
 
-    // 9. Table & Waiter Calls (Reads/updates isolated to Super Admin, owning tenant, & scoped staff)
+    // 9. Table & Waiter Calls (Reads/updates isolated; ownerUid & restaurantId immutable on update)
     match /waiter_calls/{callId} {
-      allow get: if isValidId(callId) && (isSuperAdmin() || isTenantOwner(resource.data) || (('restaurantId' in resource.data) && isStaffForRestaurant(resource.data.restaurantId)));
-      allow list: if isSuperAdmin() || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid) || (('restaurantId' in resource.data) && isStaffForRestaurant(resource.data.restaurantId));
+      allow get: if isValidId(callId) && (
+        isSuperAdmin() ||
+        isTenantOwner(resource.data) ||
+        (resource.data.get('restaurantId', '') != '' && isStaffForRestaurant(resource.data.get('restaurantId', '')))
+      );
+      allow list: if isSuperAdmin() ||
+        (isVerifiedUser() && resource.data.get('ownerUid', '') == request.auth.uid) ||
+        (resource.data.get('restaurantId', '') != '' && isStaffForRestaurant(resource.data.get('restaurantId', '')));
       allow create: if isValidId(callId) && (isSuperAdmin() || isValidWaiterCallCreate());
-      allow update, delete: if isValidId(callId) && (isSuperAdmin() || isTenantOwner(resource.data) || (('restaurantId' in resource.data) && isStaffForRestaurant(resource.data.restaurantId)));
+      allow update: if isValidId(callId) && (
+        isSuperAdmin() ||
+        (isTenantOwner(resource.data) && keepsOwnerUidImmutable() && isValidWaiterCallUpdate()) ||
+        (resource.data.get('restaurantId', '') != '' && isStaffForRestaurant(resource.data.get('restaurantId', '')) && isValidWaiterCallUpdate())
+      );
+      allow delete: if isValidId(callId) && (
+        isSuperAdmin() ||
+        isTenantOwner(resource.data) ||
+        (resource.data.get('restaurantId', '') != '' && isStaffForRestaurant(resource.data.get('restaurantId', '')))
+      );
     }
 
-    // 10. Table & Service Bookings (PII reads isolated to Super Admin, owning tenant, scoped staff, or customer)
+    // 10. Table & Service Bookings (dedicated booking validator on update; PII reads isolated)
     match /bookings/{bookingId} {
-      allow get: if isValidId(bookingId) && (isSuperAdmin() || isTenantOwner(resource.data) || (('restaurantId' in resource.data) && isStaffForRestaurant(resource.data.restaurantId)) || (isSignedIn() && resource.data.userId == request.auth.uid));
-      allow list: if isSuperAdmin() || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid) || (('restaurantId' in resource.data) && isStaffForRestaurant(resource.data.restaurantId)) || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow get: if isValidId(bookingId) && (
+        isSuperAdmin() ||
+        isTenantOwner(resource.data) ||
+        (resource.data.get('restaurantId', '') != '' && isStaffForRestaurant(resource.data.get('restaurantId', ''))) ||
+        (isSignedIn() && resource.data.get('userId', '') != '' && resource.data.get('userId', '') == request.auth.uid)
+      );
+      allow list: if isSuperAdmin() ||
+        (isVerifiedUser() && resource.data.get('ownerUid', '') == request.auth.uid) ||
+        (resource.data.get('restaurantId', '') != '' && isStaffForRestaurant(resource.data.get('restaurantId', ''))) ||
+        (isSignedIn() && resource.data.get('userId', '') != '' && resource.data.get('userId', '') == request.auth.uid);
       allow create: if isValidId(bookingId) && (isSuperAdmin() || isValidBookingCreate());
-      allow update: if isValidId(bookingId) && (isSuperAdmin() || (isTenantOwner(resource.data) && isValidOwnerStatusUpdate()) || (('restaurantId' in resource.data) && isStaffForRestaurant(resource.data.restaurantId) && isValidStaffStatusUpdate()));
+      allow update: if isValidId(bookingId) && (
+        isSuperAdmin() ||
+        (isTenantOwner(resource.data) && isValidOwnerBookingUpdate()) ||
+        (resource.data.get('restaurantId', '') != '' && isStaffForRestaurant(resource.data.get('restaurantId', '')) && isValidStaffBookingUpdate())
+      );
       allow delete: if isSuperAdmin() && isValidId(bookingId);
     }
 
     match /service_requests/{reqId} {
-      allow get: if isValidId(reqId) && (isSuperAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid));
-      allow list: if isSuperAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow get: if isValidId(reqId) && (isSuperAdmin() || (isSignedIn() && resource.data.get('userId', '') != '' && resource.data.get('userId', '') == request.auth.uid));
+      allow list: if isSuperAdmin() || (isSignedIn() && resource.data.get('userId', '') != '' && resource.data.get('userId', '') == request.auth.uid);
       allow create: if isValidId(reqId) && (isSuperAdmin() || isValidServiceRequestCreate());
       allow update, delete: if isSuperAdmin() && isValidId(reqId);
     }
@@ -559,36 +694,42 @@ service cloud.firestore {
 
     // 12. Customer reviews (public read for approved reviews only, validated pending create)
     match /customer_reviews/{reviewId} {
-      allow get: if (isSuperAdmin() || resource.data.approved == true) && isValidId(reviewId);
-      allow list: if isSuperAdmin() || resource.data.approved == true;
+      allow get: if (isSuperAdmin() || resource.data.get('approved', false) == true) && isValidId(reviewId);
+      allow list: if isSuperAdmin() || resource.data.get('approved', false) == true;
       allow create: if isValidId(reviewId) && (isSuperAdmin() || isValidReviewCreate());
       allow update, delete: if isSuperAdmin() && isValidId(reviewId);
     }
 
     match /reviews/{reviewId} {
-      allow get: if (isSuperAdmin() || resource.data.approved == true) && isValidId(reviewId);
-      allow list: if isSuperAdmin() || resource.data.approved == true;
+      allow get: if (isSuperAdmin() || resource.data.get('approved', false) == true) && isValidId(reviewId);
+      allow list: if isSuperAdmin() || resource.data.get('approved', false) == true;
       allow create: if isValidId(reviewId) && (isSuperAdmin() || isValidReviewCreate());
       allow update, delete: if isSuperAdmin() && isValidId(reviewId);
     }
 
     // 13. Staff & Delivery Drivers (Strictly isolated to Super Admin & owning tenant/user)
     match /drivers/{driverId} {
-      allow get: if isValidId(driverId) && (isSuperAdmin() || isTenantOwner(resource.data) || (isSignedIn() && resource.data.uid == request.auth.uid));
-      allow list: if isSuperAdmin() || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid) || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow get: if isValidId(driverId) && (
+        isSuperAdmin() ||
+        isTenantOwner(resource.data) ||
+        (isSignedIn() && resource.data.get('uid', '') != '' && resource.data.get('uid', '') == request.auth.uid)
+      );
+      allow list: if isSuperAdmin() ||
+        (isVerifiedUser() && resource.data.get('ownerUid', '') == request.auth.uid) ||
+        (isSignedIn() && resource.data.get('uid', '') != '' && resource.data.get('uid', '') == request.auth.uid);
       allow write: if isSuperAdmin();
     }
 
     match /staff_users/{staffId} {
       allow get: if isValidId(staffId) && (isSuperAdmin() || isTenantOwner(resource.data) || isResourceOwner(staffId));
-      allow list: if isSuperAdmin() || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid);
+      allow list: if isSuperAdmin() || (isVerifiedUser() && resource.data.get('ownerUid', '') == request.auth.uid);
       allow write: if isSuperAdmin();
     }
 
     // 14. POS Terminals Configuration (Super Admin or owning tenant)
     match /pos_terminals/{terminalId} {
       allow get: if isValidId(terminalId) && (isSuperAdmin() || isTenantOwner(resource.data));
-      allow list: if isSuperAdmin() || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid);
+      allow list: if isSuperAdmin() || (isVerifiedUser() && resource.data.get('ownerUid', '') == request.auth.uid);
       allow create, delete: if isSuperAdmin() && isValidId(terminalId);
       allow update: if isValidId(terminalId) && (isSuperAdmin() || (isTenantOwner(resource.data) && isValidPosTerminalOwnerUpdate()));
     }

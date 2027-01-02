@@ -31,13 +31,6 @@ import {
   signOut,
   User
 } from 'firebase/auth';
-import {
-  getStorage,
-  ref as storageRef,
-  uploadBytes,
-  uploadString,
-  getDownloadURL
-} from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
@@ -242,14 +235,6 @@ function initAuth() {
 }
 
 export const auth = initAuth();
-export const storage = (() => {
-  try {
-    return getStorage(app);
-  } catch (e) {
-    console.warn('Firebase Storage fallback init:', e);
-    return null as any;
-  }
-})();
 
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({

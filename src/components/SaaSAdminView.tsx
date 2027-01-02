@@ -57,6 +57,18 @@ import { FirestoreBackupCard } from './saas/FirestoreBackupCard';
 import { OperationalLinksCard } from './OperationalLinksCard';
 import { getOperationalLinks, slugifyRestaurantName } from '../utils/operationalLinks';
 import { isFeatureEnabled, toggleFeatureWithAliases } from '../utils/featureAccess';
+import { ErrorBoundary } from './ErrorBoundary';
+import type { MasterMenuPreset } from '../data/masterMenuPresets';
+import type { StudioLaunchPayload } from './saas/MasterAiSiteBuilder';
+const MasterPresetsTab = lazy(() =>
+  import('./saas/MasterPresetsTab').then((m) => ({ default: m.MasterPresetsTab }))
+);
+const MasterAiSiteBuilder = lazy(() =>
+  import('./saas/MasterAiSiteBuilder').then((m) => ({ default: m.MasterAiSiteBuilder }))
+);
+const UnifiedLiveStudioEditor = lazy(() =>
+  import('./saas/UnifiedLiveStudioEditor').then((m) => ({ default: m.UnifiedLiveStudioEditor }))
+);
 const AdminLiveStylesStudioSection = lazy(() =>
   import('./admin/AdminLiveStylesStudioSection').then((m) => ({ default: m.AdminLiveStylesStudioSection }))
 );
@@ -234,7 +246,7 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
   const [activeSidebarNav, setActiveSidebarNav] = useState<
     'overview' | 'cloud-control' | 'billing' | 'support-audit' |
     'system-settings' | 'landing-cms' | 'services-pricing' | 'domains' | 'pricing-plans' |
-    'create-restaurant' | 'custom-html-injector' | 'presets-catalog' | 'operational-screens' |
+    'create-restaurant' | 'ai-site-builder' | 'custom-html-injector' | 'presets-catalog' | 'operational-screens' |
     'tenants' | 'gemini-ai' | 'live-menu-studio'
   >(() => {
     if (initialNav) return initialNav as any;
@@ -251,6 +263,36 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
     } catch {}
     return 'overview';
   });
+
+  // Unified SitePilot-style Builder + Presets + Single Live Studio Editor state
+  const [pendingPresetForBuilder, setPendingPresetForBuilder] = useState<MasterMenuPreset | null>(null);
+  const [unifiedStudioPayload, setUnifiedStudioPayload] = useState<StudioLaunchPayload | null>(null);
+  const [isUnifiedStudioOpen, setIsUnifiedStudioOpen] = useState(false);
+
+  const buildStudioPayloadFromTenant = (tenant?: SaaSTenant): StudioLaunchPayload => {
+    const fallbackSlug = tenant?.slug || (tenant?.id ? String(tenant.id) : 'menu-pro');
+    return {
+      tenantId: tenant?.id !== undefined ? String(tenant.id) : '',
+      name: tenant?.name || tenant?.restaurantName || studioSettings.brandName || 'Menu Pro',
+      subtitle: tenant?.subtitle || studioSettings.brandSubtitle || '',
+      slug: fallbackSlug,
+      phone: tenant?.phone || studioSettings.phone || '',
+      email: tenant?.email || '',
+      plan: String(tenant?.plan || 'Pro'),
+      category: 'مطاعم',
+      primaryColor: tenant?.primaryColor || studioSettings.primaryColor || '#5A2D82',
+      secondaryColor: tenant?.secondaryColor || studioSettings.secondaryColor || '#F59E0B',
+      backgroundColor: tenant?.backgroundColor || studioSettings.backgroundColor || '#FFFFFF',
+      textColor: tenant?.textColor || studioSettings.textColor || '#0F172A',
+      customHtmlEnabled: Boolean(tenant?.customHtmlEnabled),
+      customHtmlTemplate: tenant?.customHtmlTemplate || '',
+      categories: studioCategories || [],
+      menuItems: (Array.isArray((tenant as any)?.menuItems) && (tenant as any).menuItems.length > 0
+        ? (tenant as any).menuItems
+        : studioMenuItems) || [],
+      liveUrl: `/m/${fallbackSlug}`,
+    };
+  };
 
   useEffect(() => {
     if (initialNav) {
@@ -2464,8 +2506,9 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
           title: 'Ekranlar ve İşlemler',
           items: [
             { id: 'operational-screens', label: '8 Operasyonel Ekran', icon: Monitor, badge: '8 Ekran', badgeColor: 'bg-emerald-50 text-emerald-700' },
-            { id: 'live-menu-studio', label: 'Canlı Menü Stüdyosu', icon: Palette, badge: 'Canlı', badgeColor: 'bg-rose-50 text-rose-700' },
-            { id: 'presets-catalog', label: 'Hazır Menü Katalogu', icon: Utensils, count: masterCatalogCount },
+            { id: 'ai-site-builder', label: 'AI / HTML Menü Oluşturucu', icon: Sparkles, badge: 'AI / HTML', badgeColor: 'bg-purple-50 text-[#5A2D82]' },
+            { id: 'presets-catalog', label: 'Şablonlar ve Sektörler', icon: LayoutTemplate, count: masterCatalogCount },
+            { id: 'live-menu-studio', label: 'Birleşik Canlı Editör', icon: Palette, badge: 'Canlı', badgeColor: 'bg-amber-50 text-amber-800' },
             { id: 'domains', label: 'Nöbetçi Domain & SSL', icon: Globe, badge: 'Domainler' },
           ]
         },
@@ -2479,7 +2522,6 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
               icon: LayoutTemplate, 
               badge: 'Ana Sayfa 🌐',
             },
-            { id: 'custom-html-injector', label: 'Özel Menü HTML Tasarımları', icon: FileCode, badge: 'Tasarımlar' },
             { 
               id: 'pricing-plans', 
               label: 'SaaS Paket ve Fiyat Listesi 💎', 
@@ -2555,8 +2597,9 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
           title: 'Screens & Presets',
           items: [
             { id: 'operational-screens', label: 'Operational Screens (8)', icon: Monitor, badge: '8 Screens', badgeColor: 'bg-emerald-50 text-emerald-700' },
-            { id: 'live-menu-studio', label: 'Live Menu Studio', icon: Palette, badge: 'Live', badgeColor: 'bg-rose-50 text-rose-700' },
-            { id: 'presets-catalog', label: 'Preset Dishes Catalog', icon: Utensils, count: masterCatalogCount },
+            { id: 'ai-site-builder', label: 'AI / HTML Site & Menu Builder', icon: Sparkles, badge: 'AI / HTML', badgeColor: 'bg-purple-50 text-[#5A2D82]' },
+            { id: 'presets-catalog', label: 'Specialties & Templates', icon: LayoutTemplate, count: masterCatalogCount },
+            { id: 'live-menu-studio', label: 'Unified Live Editor', icon: Palette, badge: 'Live', badgeColor: 'bg-amber-50 text-amber-800' },
             { id: 'domains', label: 'Domains & DNS Management', icon: Globe, badge: 'Domains' },
           ]
         },
@@ -2570,7 +2613,6 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
               icon: LayoutTemplate, 
               badge: 'Landing 🌐',
             },
-            { id: 'custom-html-injector', label: 'Custom Menu HTML Designs', icon: FileCode, badge: 'Designs' },
             { 
               id: 'pricing-plans', 
               label: 'SaaS Subscription Plans 💎', 
@@ -2646,8 +2688,9 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
         title: 'الشاشات والتشغيل',
         items: [
           { id: 'operational-screens', label: 'الشاشات التشغيلية (8 شاشات)', icon: Monitor, badge: '8 شاشات', badgeColor: 'bg-emerald-50 text-emerald-700' },
-          { id: 'live-menu-studio', label: 'استوديو المنيو والاستايلات الحية', icon: Palette, badge: 'مباشر', badgeColor: 'bg-rose-50 text-rose-700' },
-          { id: 'presets-catalog', label: 'كتالوج الوجبات الجاهز', icon: Utensils, count: masterCatalogCount },
+          { id: 'ai-site-builder', label: 'منشئ المواقع والقوائم AI / HTML', icon: Sparkles, badge: 'AI / HTML', badgeColor: 'bg-purple-50 text-[#5A2D82]' },
+          { id: 'presets-catalog', label: 'التخصصات والقوالب', icon: LayoutTemplate, count: masterCatalogCount },
+          { id: 'live-menu-studio', label: 'المحرر الحي الموحّد', icon: Palette, badge: 'مباشر', badgeColor: 'bg-amber-50 text-amber-800' },
           { id: 'domains', label: 'النطاقات والدومينات', icon: Globe, badge: 'دومينات' },
         ]
       },
@@ -2661,7 +2704,6 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
             icon: LayoutTemplate, 
             badge: 'الرئيسية 🌐',
           },
-          { id: 'custom-html-injector', label: 'تخصيص تصاميم وأكواد صفحات المنيو', icon: FileCode, badge: 'تصاميم' },
           { 
             id: 'pricing-plans', 
             label: 'باقات الاشتراكات وخطط الأسعار 💎', 
@@ -3579,81 +3621,64 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
           {/* A1.5b LIVE DIGITAL MENU & STYLES STUDIO FOR MASTER                   */}
           {/* ===================================================================== */}
           {activeSidebarNav === 'live-menu-studio' && (
-            <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-6 animate-fadeIn text-right dir-rtl">
-              {/* Studio Header */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                <div>
-                  <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                    <Palette className="w-6 h-6 text-rose-600" />
-                    <span>أستوديو المنيو الرقمي والاستايلات الحية للماستر 🎨</span>
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    لوحة الماستر العامة للتحكم المطلق بجميع تصاميم وهويات المطاعم المشتركة، مع معاينة حية ومساعد Gemini AI.
-                  </p>
-                </div>
-                
-                {/* Responsive preview mode tip */}
-                <span className="bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-black px-3 py-1.5 rounded-xl shadow-2xs">
-                  صلاحية حصرية للمشرف العام 👑
-                </span>
-              </div>
-
-              {/* Restaurant Selector for Studio */}
-              <div className="bg-[#f8fafc] p-4 sm:p-5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <h4 className="font-black text-xs sm:text-sm text-slate-900 flex items-center gap-1.5">
-                    <span>1. اختر المطعم المستهدف للاستوديو والتصميم الحي 🍽️</span>
-                  </h4>
-                  <p className="text-[11px] text-slate-500 font-semibold leading-relaxed">
-                    قم باختيار المطعم لتعديل هوية تصميمه، ألوانه، خطوطه، وتصفح التعديلات بالذكاء الاصطناعي والمحاكي المباشر.
-                  </p>
-                </div>
-                <div className="min-w-[280px]">
-                  <select
-                    value={selectedTenantId}
-                    onChange={(e) => {
-                      const val = e.target.value === 'new' ? 'new' : Number(e.target.value);
-                      setSelectedTenantId(val);
-                    }}
-                    className="w-full bg-white border-2 border-indigo-200 focus:border-indigo-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none transition cursor-pointer shadow-2xs"
-                  >
-                    <option value="new">⚪ [نموذج سحابي تجريبي جديد]</option>
-                    {safeTenants.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        🍽️ {t.name || t.restaurantName} — ({t.plan || 'باقة المطاعم'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Render the Studio Section */}
-              <Suspense fallback={<div className="p-10 text-center text-xs font-bold text-slate-500">جاري تحميل أستوديو الاستايلات الحية...</div>}>
-                <AdminLiveStylesStudioSection
-                  siteSettings={studioSettings}
-                  menuItems={studioMenuItems}
-                  categories={studioCategories}
-                  offers={offers}
-                  orders={orders}
-                  reviews={reviews}
-                  tenant={safeTenants.find(t => t.id === selectedTenantId) || safeTenants[0]}
-                  onUpdateSiteSettings={(updatedSettings) => {
-                    setStudioSettings(updatedSettings);
-                    if (onUpdateSiteSettings) {
-                      onUpdateSiteSettings(updatedSettings);
+            <ErrorBoundary fallbackTitle="تعذر تحميل المحرر الحي الموحّد">
+              <Suspense
+                fallback={
+                  <div className="p-10 bg-white rounded-2xl border border-slate-200 text-center text-sm font-bold text-slate-700">
+                    جاري تحميل المحرر الحي الموحّد...
+                  </div>
+                }
+              >
+                <UnifiedLiveStudioEditor
+                  inline
+                  initialData={
+                    unifiedStudioPayload ||
+                    buildStudioPayloadFromTenant(
+                      safeTenants.find((t) => String(t.id) === String(selectedTenantId)) || safeTenants[0]
+                    )
+                  }
+                  tenants={safeTenants}
+                  onSwitchTenant={(tenant) => {
+                    setSelectedTenantId(tenant.id);
+                    setUnifiedStudioPayload(buildStudioPayloadFromTenant(tenant));
+                  }}
+                  onPublished={(updatedPayload, response) => {
+                    setUnifiedStudioPayload(updatedPayload);
+                    const numericId = Number(updatedPayload.tenantId);
+                    if (onUpdateTenantDirectly && Number.isFinite(numericId) && numericId > 0) {
+                      onUpdateTenantDirectly(numericId, {
+                        name: updatedPayload.name,
+                        restaurantName: updatedPayload.name,
+                        subtitle: updatedPayload.subtitle,
+                        slug: updatedPayload.slug,
+                        phone: updatedPayload.phone,
+                        email: updatedPayload.email,
+                        primaryColor: updatedPayload.primaryColor,
+                        secondaryColor: updatedPayload.secondaryColor,
+                        backgroundColor: updatedPayload.backgroundColor,
+                        textColor: updatedPayload.textColor,
+                        customHtmlEnabled: updatedPayload.customHtmlEnabled,
+                        customHtmlTemplate: updatedPayload.customHtmlTemplate,
+                      });
                     }
-                    if (onUpdateTenantDirectly && selectedTenantId !== 'new') {
-                      onUpdateTenantDirectly(Number(selectedTenantId), {
-                        logoUrl: updatedSettings.logoUrl,
-                        bannerUrl: updatedSettings.coverImgUrl,
+                    if (onUpdateSiteSettings && (response?.slug === siteSettings.slug || !siteSettings.slug)) {
+                      onUpdateSiteSettings({
+                        ...siteSettings,
+                        brandName: updatedPayload.name,
+                        brandSubtitle: updatedPayload.subtitle,
+                        primaryColor: updatedPayload.primaryColor,
+                        secondaryColor: updatedPayload.secondaryColor,
+                        backgroundColor: updatedPayload.backgroundColor,
+                        textColor: updatedPayload.textColor,
+                        customHtmlEnabled: updatedPayload.customHtmlEnabled,
+                        customHtmlTemplate: updatedPayload.customHtmlTemplate,
                       });
                     }
                   }}
-                  onOpenQRStands={() => handleMasterNavSelect('domains')}
-                  isSuperAdmin={isSuperAdmin}
+                  onNotify={(msg) => triggerToast(msg)}
                 />
               </Suspense>
-            </div>
+            </ErrorBoundary>
           )}
 
           {/* ===================================================================== */}
@@ -5620,348 +5645,101 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
           {/* ===================================================================== */}
           {/* D. SECTION 2: CUSTOM HTML TEMPLATE & CODE INJECTOR (MASTER MODE)      */}
           {/* ===================================================================== */}
-          {activeSidebarNav === 'custom-html-injector' && (
-            <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-6">
-              
-              {/* Header */}
-              <div className="border-b pb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                    <FileCode className="w-6 h-6 text-emerald-600" />
-                    <span>مُدخل وقوالب الـ HTML والتصميم المخصص (Custom HTML Mode)</span>
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    أداة الماستر لحقن أكواد HTML/CSS/JS جاهزة لأي مطعم لتصبح قائمته الرقمية بالكامل بتصميم مخصص من خارج المنصة.
-                  </p>
-                </div>
-                
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs bg-emerald-100 text-emerald-900 font-black px-3 py-1.5 rounded-xl flex items-center gap-1.5">
-                    <Globe className="w-3.5 h-3.5" />
-                    <span>حقن مباشر بالسحابة ⚡</span>
-                  </span>
-                </div>
-              </div>
-
-              {/* Target Restaurant Selection & Master Switch */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                
-                {/* 1. Restaurant Selector (6 Cols) */}
-                <div className="lg:col-span-6 bg-white p-4 rounded-2xl border border-slate-200 space-y-2">
-                  <label className="block text-xs font-black text-slate-800 flex items-center justify-between">
-                    <span>1. اختر المطعم المستهدف لتطبيق الكود عليه:</span>
-                    <span className="text-[10px] text-indigo-600 font-bold font-mono">
-                      {safeTenants.length} مطعم متاح
-                    </span>
-                  </label>
-                  <select
-                    value={customHtmlTargetTenantId}
-                    onChange={(e) => setCustomHtmlTargetTenantId(e.target.value)}
-                    className="w-full bg-white border-2 border-slate-300 rounded-xl p-3 text-xs font-black text-slate-900 outline-none focus:border-indigo-600 shadow-sm cursor-pointer"
-                  >
-                    {safeTenants.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name || t.restaurantName} — ({t.plan || 'باقة المطاعم'}) {t.customHtmlEnabled ? '🟢 [HTML مخصص مفعل]' : '⚪ [المنيو الافتراضي]'}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* 2. Activation Switch (6 Cols) */}
-                <div className="lg:col-span-6 bg-gradient-to-br from-emerald-50 to-indigo-50/60 p-4 rounded-2xl border border-emerald-200 flex items-center justify-between gap-3">
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-black text-emerald-950">2. تفعيل وضع الـ HTML المخصص:</span>
-                      {isCustomHtmlEnabled && (
-                        <span className="bg-emerald-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full">
-                          نشط للزبائن ✅
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-emerald-800">
-                      عند التشغيل، يتم تحويل شاشة الزبائن للمطعم المختار لعرض هذا التصميم المخصص فوراً.
-                    </p>
+          {(activeSidebarNav === 'ai-site-builder' || activeSidebarNav === 'custom-html-injector') && (
+            <ErrorBoundary fallbackTitle="تعذر تحميل منشئ المواقع والقوائم">
+              <Suspense
+                fallback={
+                  <div className="p-10 bg-white rounded-2xl border border-slate-200 text-center text-sm font-bold text-slate-700">
+                    جاري تحميل منشئ المواقع والقوائم AI / HTML...
                   </div>
-
-                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                    <input
-                      type="checkbox"
-                      checked={isCustomHtmlEnabled}
-                      onChange={(e) => setIsCustomHtmlEnabled(e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-12 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-                  </label>
-                </div>
-              </div>
-
-              {/* Starter HTML Templates */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                  <span className="flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-amber-500" />
-                    <span>قوالب وتصاميم HTML جاهزة للمطاعم (جاهزة للحقن الفوري والتعديل):</span>
-                  </span>
-                  <span className="text-[10px] text-slate-600">انقر لاستبدال الكود بالقالب الجاهز</span>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {SAMPLE_HTML_TEMPLATES.map((tmpl) => (
-                    <div
-                      key={tmpl.id}
-                      className="p-3.5 bg-white hover:bg-amber-50/50 border border-slate-200 hover:border-amber-400 rounded-2xl transition flex flex-col justify-between gap-2 shadow-sm group"
-                    >
-                      <div>
-                        <span className="text-xs font-black text-slate-900 group-hover:text-amber-900 block">
-                          {tmpl.name}
-                        </span>
-                        <p className="text-[11px] text-slate-500 mt-1">
-                          {tmpl.desc}
-                        </p>
-                      </div>
-                      <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-200/60">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCustomHtmlCode(tmpl.code);
-                            setIsCustomHtmlEnabled(true);
-                            triggerToast(`✨ تم إدراج ${tmpl.name} وتجهيزه للحفظ!`);
-                          }}
-                          className="px-3 py-1.5 bg-white hover:bg-amber-400 hover:text-slate-950 text-slate-800 text-[10px] font-black rounded-xl transition flex items-center gap-1 cursor-pointer border border-slate-200"
-                        >
-                          <FileCode className="w-3 h-3" />
-                          <span>استخدام وتعديل هذا القالب</span>
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Main Code Editor & Actions */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-black text-slate-800">
-                  <div className="flex items-center gap-2">
-                    <span>صندوق كود الـ HTML / CSS / JS المخصص:</span>
-                    <span className="text-[10px] font-mono text-slate-500 bg-white px-2 py-0.5 rounded-lg border border-slate-200">
-                      الحجم: {((customHtmlCode || '').length / 1024).toFixed(1)} KB | {(customHtmlCode || '').length} حرف
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (customHtmlCode) {
-                          safeCopyToClipboard(customHtmlCode, '📋 تم نسخ كود الـ HTML إلى الحافظة');
-                        }
-                      }}
-                      className="text-indigo-600 hover:text-indigo-800 text-xs font-bold flex items-center gap-1 px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition cursor-pointer"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>نسخ الكود</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCustomHtmlCode('');
-                        setIsCustomHtmlEnabled(false);
-                        triggerToast('🗑️ تم تفريغ كود الـ HTML');
-                      }}
-                      className="text-indigo-600 hover:text-indigo-800 text-xs font-bold flex items-center gap-1 px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>تفريغ</span>
-                    </button>
-                  </div>
-                </div>
-
-                <textarea
-                  rows={15}
-                  value={customHtmlCode}
-                  onChange={(e) => setCustomHtmlCode(e.target.value)}
-                  placeholder={`<!-- الصق كود HTML الجاهز الكامل للمطعم هنا -->\n<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head>\n  <meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n  <title>Menu</title>\n  <style>\n    body { background: #0b0f19; color: #ffffff; font-family: 'Cairo', sans-serif; }\n  </style>\n</head>\n<body>\n  <header><h1>قائمة المأكولات الملكية</h1></header>\n</body>\n</html>`}
-                  className="w-full bg-white border-2 border-slate-800 text-emerald-400 p-4 rounded-2xl font-mono text-xs outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 leading-relaxed shadow-inner"
-                  dir="ltr"
-                  spellCheck={false}
-                />
-              </div>
-
-              {/* Master Save & Apply Button */}
-              <div className="flex flex-col sm:flex-row items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsMasterVisualStudioOpen(true)}
-                  className="w-full sm:w-auto py-3.5 px-5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-xs rounded-2xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Monitor className="w-4 h-4 text-amber-300" />
-                  <span>فتح المحرر المرئي الحي (Live Visual Studio)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = safeTenants.find(t => String(t.id) === String(customHtmlTargetTenantId));
-                    if (!target) {
-                      triggerToast('⚠️ يرجى اختيار مطعم أولاً');
-                      return;
-                    }
-
-                    if (onUpdateTenantDirectly) {
-                      onUpdateTenantDirectly(Number(target.id), {
-                        customHtmlTemplate: customHtmlCode,
-                        customHtmlEnabled: isCustomHtmlEnabled,
+                }
+              >
+                <MasterAiSiteBuilder
+                  tenants={safeTenants}
+                  initialPreset={pendingPresetForBuilder}
+                  onConsumePreset={() => setPendingPresetForBuilder(null)}
+                  onSavedAndOpenStudio={(payload) => {
+                    const numericId = Number(payload.tenantId);
+                    const exists = safeTenants.some((t) => String(t.id) === String(payload.tenantId));
+                    if (exists && onUpdateTenantDirectly && Number.isFinite(numericId) && numericId > 0) {
+                      onUpdateTenantDirectly(numericId, {
+                        name: payload.name,
+                        restaurantName: payload.name,
+                        subtitle: payload.subtitle,
+                        slug: payload.slug,
+                        phone: payload.phone,
+                        email: payload.email,
+                        primaryColor: payload.primaryColor,
+                        secondaryColor: payload.secondaryColor,
+                        backgroundColor: payload.backgroundColor,
+                        textColor: payload.textColor,
+                        customHtmlEnabled: payload.customHtmlEnabled,
+                        customHtmlTemplate: payload.customHtmlTemplate,
                       });
+                    } else if (!exists && onAddNewTenantFromSaaS) {
+                      onAddNewTenantFromSaaS(
+                        {
+                          id: Number.isFinite(numericId) && numericId > 0 ? numericId : Date.now(),
+                          name: payload.name,
+                          restaurantName: payload.name,
+                          subtitle: payload.subtitle,
+                          slug: payload.slug,
+                          phone: payload.phone,
+                          email: payload.email,
+                          plan: payload.plan as any,
+                          primaryColor: payload.primaryColor,
+                          secondaryColor: payload.secondaryColor,
+                          backgroundColor: payload.backgroundColor,
+                          textColor: payload.textColor,
+                          customHtmlEnabled: payload.customHtmlEnabled,
+                          customHtmlTemplate: payload.customHtmlTemplate,
+                          status: 'نشط ومفعل' as any,
+                        },
+                        {
+                          ...studioSettings,
+                          brandName: payload.name,
+                          brandSubtitle: payload.subtitle,
+                          primaryColor: payload.primaryColor,
+                          secondaryColor: payload.secondaryColor,
+                          backgroundColor: payload.backgroundColor,
+                          textColor: payload.textColor,
+                          customHtmlEnabled: payload.customHtmlEnabled,
+                          customHtmlTemplate: payload.customHtmlTemplate,
+                        },
+                        payload.menuItems
+                      );
                     }
-
-                    if (onUpdateSiteSettings && (siteSettings.brandName === target.name || siteSettings.slug === target.slug)) {
-                      onUpdateSiteSettings({
-                        ...siteSettings,
-                        customHtmlTemplate: customHtmlCode,
-                        customHtmlEnabled: isCustomHtmlEnabled,
-                      });
-                    }
-
-                    triggerToast(`🚀 تم حفظ وتطبيق كود الـ HTML المخصص لمطعم (${target.name || target.restaurantName}) بنجاح!`);
+                    setUnifiedStudioPayload(payload);
+                    setIsUnifiedStudioOpen(true);
                   }}
-                  className="w-full sm:flex-1 py-3.5 bg-gradient-to-r from-emerald-600 to-emerald-600 hover:from-emerald-500 hover:to-emerald-500 text-white font-black text-xs rounded-2xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer transform active:scale-98"
-                >
-                  <CheckCircle2 className="w-5 h-5 text-white" />
-                  <span>حفظ وتطبيق كود الـ HTML للمطعم بالسحابة فوراً 🚀</span>
-                </button>
-
-                {(() => {
-                  const target = safeTenants.find(t => String(t.id) === String(customHtmlTargetTenantId));
-                  return (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const t = target || safeTenants[0];
-                        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://menupro.app';
-                        const slug = t?.slug || t?.id || 'demo';
-                        const liveUrl = `${origin}/m/qr/${slug}`;
-                        openSafeExternalUrl(liveUrl);
-                      }}
-                      className="w-full sm:w-auto py-3.5 px-6 bg-white hover:bg-slate-200 text-slate-800 border border-slate-200 font-black text-xs rounded-2xl transition flex items-center justify-center gap-2 cursor-pointer shadow-xs"
-                      title="فتح ومعاينة المنيو الحي في تبويب جديد بالمتصفح 📱"
-                    >
-                      <ExternalLink className="w-4 h-4 text-amber-600" />
-                      <span>فتح ومعاينة منيو الزبائن الحي 📱</span>
-                    </button>
-                  );
-                })()}
-              </div>
-
-              {/* Live In-Admin Preview Box */}
-              {customHtmlCode.trim().length > 0 && (
-                <div className="space-y-2 pt-4 border-t border-slate-200">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                      <Smartphone className="w-4 h-4 text-indigo-600" />
-                      <span>معاينة حية وتفاعلية للكود مباشرة في لوحة الماستر:</span>
-                    </span>
-                    <span className="text-[10px] bg-white text-slate-600 font-bold px-2 py-0.5 rounded">
-                      Sandbox Frame 🛡️
-                    </span>
-                  </div>
-
-                  <div className="mx-auto max-w-[280px] rounded-[32px] border-[6px] border-slate-900 bg-white p-1.5 shadow-2xl overflow-hidden">
-                    <div className="h-4 flex items-center justify-center mb-1">
-                      <div className="w-12 h-2.5 bg-white rounded-full" />
-                    </div>
-                    <div className="rounded-[20px] overflow-hidden bg-black h-[480px] w-full">
-                      <iframe
-                        title="Master Custom HTML Preview"
-                        srcDoc={customHtmlCode}
-                        className="w-full h-full border-0"
-                        sandbox="allow-scripts allow-popups allow-forms"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {(() => {
-                const target = safeTenants.find(t => String(t.id) === String(customHtmlTargetTenantId)) || safeTenants[0];
-                const origin = typeof window !== 'undefined' ? window.location.origin : '';
-                const slug = target?.slug || String(target?.id || 'menu-pro');
-                return (
-                  <LiveVisualStudioModal
-                    isOpen={isMasterVisualStudioOpen}
-                    onClose={() => setIsMasterVisualStudioOpen(false)}
-                    businessName={target?.name || target?.restaurantName || 'Menu Pro'}
-                    tenantSlug={slug}
-                    liveUrl={`${origin}/m/qr/${encodeURIComponent(slug)}`}
-                    initialHtml={customHtmlCode}
-                    initialMode={customHtmlCode.trim() ? 'custom-html' : 'react-live'}
-                    onSaveAndPublish={({ html, enableCustomHtml }) => {
-                      const nextEnabled = enableCustomHtml ?? (html.trim().length > 0 ? true : false);
-                      setCustomHtmlCode(html);
-                      setIsCustomHtmlEnabled(nextEnabled);
-                      if (target && onUpdateTenantDirectly) {
-                        onUpdateTenantDirectly(Number(target.id), {
-                          customHtmlTemplate: html,
-                          customHtmlEnabled: nextEnabled,
-                        });
-                      }
-                      if (target && onUpdateSiteSettings && (siteSettings.brandName === target.name || siteSettings.slug === target.slug)) {
-                        onUpdateSiteSettings({
-                          ...siteSettings,
-                          customHtmlTemplate: html,
-                          customHtmlEnabled: nextEnabled,
-                        });
-                      }
-                      triggerToast(`🚀 تم حفظ ونشر التعديلات المرئية لمطعم (${target?.name || target?.restaurantName || 'المتجر'}) بنجاح!`);
-                    }}
-                  />
-                );
-              })()}
-
-            </div>
+                  onNotify={(msg) => triggerToast(msg)}
+                />
+              </Suspense>
+            </ErrorBoundary>
           )}
 
           {/* ===================================================================== */}
           {/* D2. SECTION: PRESET MENUS & CATALOG                                   */}
           {/* ===================================================================== */}
           {activeSidebarNav === 'presets-catalog' && (
-            <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-6">
-              <div className="border-b pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                    <ShoppingBag className="w-6 h-6 text-indigo-600" />
-                    كتالوج الوجبات والمنيو الجاهز (Ready-Made Menu Presets)
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    اختر وجبات وأقسام مسبقة الإعداد (شاورما، برجر، بيتزا، مشاوي، مقبلات، وحلويات) واستوردها بضغطة زر واحدة للمطعم المحدد مع تعديل الأسعار بالليرة التركية (TL)!
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs bg-indigo-100 text-indigo-900 font-black px-3.5 py-1.5 rounded-xl border border-indigo-200 shadow-2xs flex items-center gap-1.5">
-                    <span>عدد الأصناف المتوفرة:</span>
-                    <span className="font-mono text-sm text-indigo-700 underline font-black">{masterCatalogCount} صنف</span>
-                  </span>
-                </div>
-              </div>
-
-              {/* Preset Menu Importer Component */}
-              <PresetMenuImporter 
-                currentMenuItems={studioMenuItems}
-                currency={studioSettings.currency || 'TL'}
-                isSuperAdmin={isSuperAdmin}
-                onCatalogChanged={(count) => setCatalogCountOverride(count)}
-                onImportMenuItems={(itemsToImport) => {
-                  const newItems: MenuItem[] = itemsToImport.map((item, idx) => ({
-                    ...item,
-                    id: Date.now() + idx,
-                  }));
-                  setStudioMenuItems(prev => [...newItems, ...prev]);
-                  if (onUpdateMenuItems) {
-                    onUpdateMenuItems([...newItems, ...studioMenuItems]);
-                  }
-                  triggerToast(`🎉 تم استيراد (${itemsToImport.length}) صنف إلى قائمة طعام المطعم بنجاح!`);
-                }}
-              />
-            </div>
+            <ErrorBoundary fallbackTitle="تعذر تحميل صفحة التخصصات والقوالب">
+              <Suspense
+                fallback={
+                  <div className="p-10 bg-white rounded-2xl border border-slate-200 text-center text-sm font-bold text-slate-700">
+                    جاري تحميل التخصصات والقوالب...
+                  </div>
+                }
+              >
+                <MasterPresetsTab
+                  onUsePresetForRestaurant={(preset) => {
+                    setPendingPresetForBuilder(preset);
+                    handleMasterNavSelect('ai-site-builder');
+                  }}
+                  onOpenAiBuilder={() => handleMasterNavSelect('ai-site-builder')}
+                  onNotify={(msg) => triggerToast(msg)}
+                />
+              </Suspense>
+            </ErrorBoundary>
           )}
 
           {/* ===================================================================== */}
@@ -10170,6 +9948,53 @@ export const SaaSAdminView: React.FC<SaaSAdminViewProps> = ({
                 </div>
               </div>
             </div>
+          )}
+
+          {/* Unified Live Studio Modal (opened directly after builder save & publish) */}
+          {isUnifiedStudioOpen && unifiedStudioPayload && (
+            <ErrorBoundary fallbackTitle="تعذر فتح المحرر الحي الموحّد">
+              <Suspense fallback={null}>
+                <UnifiedLiveStudioEditor
+                  isOpen={isUnifiedStudioOpen}
+                  onClose={() => setIsUnifiedStudioOpen(false)}
+                  initialData={unifiedStudioPayload}
+                  onPublished={(updatedPayload, response) => {
+                    setUnifiedStudioPayload(updatedPayload);
+                    const numericId = Number(updatedPayload.tenantId);
+                    if (onUpdateTenantDirectly && Number.isFinite(numericId) && numericId > 0) {
+                      onUpdateTenantDirectly(numericId, {
+                        name: updatedPayload.name,
+                        restaurantName: updatedPayload.name,
+                        subtitle: updatedPayload.subtitle,
+                        slug: updatedPayload.slug,
+                        phone: updatedPayload.phone,
+                        email: updatedPayload.email,
+                        primaryColor: updatedPayload.primaryColor,
+                        secondaryColor: updatedPayload.secondaryColor,
+                        backgroundColor: updatedPayload.backgroundColor,
+                        textColor: updatedPayload.textColor,
+                        customHtmlEnabled: updatedPayload.customHtmlEnabled,
+                        customHtmlTemplate: updatedPayload.customHtmlTemplate,
+                      });
+                    }
+                    if (onUpdateSiteSettings && (response?.slug === siteSettings.slug || !siteSettings.slug)) {
+                      onUpdateSiteSettings({
+                        ...siteSettings,
+                        brandName: updatedPayload.name,
+                        brandSubtitle: updatedPayload.subtitle,
+                        primaryColor: updatedPayload.primaryColor,
+                        secondaryColor: updatedPayload.secondaryColor,
+                        backgroundColor: updatedPayload.backgroundColor,
+                        textColor: updatedPayload.textColor,
+                        customHtmlEnabled: updatedPayload.customHtmlEnabled,
+                        customHtmlTemplate: updatedPayload.customHtmlTemplate,
+                      });
+                    }
+                  }}
+                  onNotify={(msg) => triggerToast(msg)}
+                />
+              </Suspense>
+            </ErrorBoundary>
           )}
 
         </div>

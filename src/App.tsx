@@ -2588,7 +2588,7 @@ export default function App() {
     }
 
     // 3. Fire-and-forget notification event to our server (forwards to Main Site + Telegram in background)
-    void fetch('/api/subsites/events/tenant-registered', {
+    void authorizedFetch('/api/subsites/events/tenant-registered', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -5099,7 +5099,7 @@ export default function App() {
                     }
                   }
                   showNotification(`🎉 تم تسجيل وتفعيل مطعم (${createdTenant.name}) برابط /m/${createdTenant.slug} كمشترك نشط في المنصة!`);
-                  void fetch('/api/subsites/events/tenant-registered', {
+                  void authorizedFetch('/api/subsites/events/tenant-registered', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({

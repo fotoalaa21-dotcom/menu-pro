@@ -250,7 +250,8 @@ export const PrintMaterialsOrderModal: React.FC<PrintMaterialsOrderModalProps> =
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ownerUid: tenant?.ownerUid,
+          tenantId: tenant?.id ? String(tenant.id) : undefined,
+          restaurantId: tenant?.id ? String(tenant.id) : undefined,
           customerName: restaurantName,
           customerPhone: siteSettings.phone || '',
           deliveryCity,

@@ -580,9 +580,43 @@ export const ManagerLoginView: React.FC<ManagerLoginViewProps> = ({
   };
 
   // -------------------------------------------------------------
+  // Tenant lookup strictly from props or Firestore (never localStorage)
+  // -------------------------------------------------------------
+  const findTenantFromPropsOrFirestore = async (
+    user: User | null,
+    userEmail: string
+  ): Promise<SaaSTenant | null> => {
+    const safeTenants = Array.isArray(tenants) ? tenants : [];
+    const propMatch = safeTenants.find((item) => {
+      const tEmail = (item.email || '').toLowerCase().trim();
+      return (
+        (Boolean(item.ownerUid) && Boolean(user?.uid) && item.ownerUid === user?.uid) ||
+        (Boolean(tEmail) && Boolean(userEmail) && userEmail === tEmail)
+      );
+    });
+    if (propMatch) return propMatch;
+
+    if (db && user?.uid) {
+      try {
+        const snap = await getDocs(
+          query(collection(db, 'tenants'), where('ownerUid', '==', user.uid), limit(1))
+        );
+        if (!snap.empty) {
+          const docSnap = snap.docs[0];
+          const data = docSnap.data() as SaaSTenant;
+          return { ...data, id: typeof data.id === 'number' ? data.id : Number(docSnap.id) || 0 };
+        }
+      } catch {
+        // Non-blocking fallback when offline or unverified
+      }
+    }
+    return null;
+  };
+
+  // -------------------------------------------------------------
   // Google Sign-In with Firebase Authentication (Popup + Auto Redirect Fallback)
   // -------------------------------------------------------------
-  const completeGoogleSignIn = (user: User) => {
+  const completeGoogleSignIn = async (user: User) => {
     const userEmail = (user.email || '').toLowerCase().trim();
     const userName = user.displayName || userEmail.split('@')[0] || 'مدير الحساب';
 
@@ -607,26 +641,8 @@ export const ManagerLoginView: React.FC<ManagerLoginViewProps> = ({
       return;
     }
 
-    // 3. Check if Restaurant Subscriber / Tenant exists (strict exact match by ownerUid or email)
-    const safeTenants = Array.isArray(tenants) ? tenants : [];
-    let currentTenantsList = [...safeTenants];
-    try {
-      const stored = localStorage.getItem('saas_tenants_v1');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          currentTenantsList = parsed;
-        }
-      }
-    } catch {}
-
-    const matchedTenant = currentTenantsList.find((item) => {
-      const tEmail = (item.email || '').toLowerCase().trim();
-      return (
-        (Boolean(item.ownerUid) && item.ownerUid === user.uid) ||
-        (Boolean(tEmail) && userEmail === tEmail)
-      );
-    });
+    // 3. Check if Restaurant Subscriber / Tenant exists (strictly from props or Firestore)
+    const matchedTenant = await findTenantFromPropsOrFirestore(user, userEmail);
 
     if (matchedTenant) {
       const isApproved =
@@ -687,7 +703,7 @@ export const ManagerLoginView: React.FC<ManagerLoginViewProps> = ({
         return;
       }
       if (result.user) {
-        completeGoogleSignIn(result.user);
+        void completeGoogleSignIn(result.user);
       }
     });
     return () => {
@@ -722,7 +738,7 @@ export const ManagerLoginView: React.FC<ManagerLoginViewProps> = ({
           return;
         }
 
-        completeGoogleSignIn(user);
+        void completeGoogleSignIn(user);
       })
       .catch((err: any) => {
         setIsGoogleLoading(false);
@@ -779,26 +795,8 @@ export const ManagerLoginView: React.FC<ManagerLoginViewProps> = ({
         return;
       }
 
-      // 3. Tenant owner lookup
-      const safeTenants = Array.isArray(tenants) ? tenants : [];
-      let currentTenantsList = [...safeTenants];
-      try {
-        const stored = localStorage.getItem('saas_tenants_v1');
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            currentTenantsList = parsed;
-          }
-        }
-      } catch {}
-
-      const matchedTenant = currentTenantsList.find((item) => {
-        const tEmail = (item.email || '').toLowerCase().trim();
-        return (
-          (Boolean(item.ownerUid) && user && item.ownerUid === user.uid) ||
-          (Boolean(tEmail) && userEmail === tEmail)
-        );
-      });
+      // 3. Tenant owner lookup (strictly from props or Firestore)
+      const matchedTenant = await findTenantFromPropsOrFirestore(user, userEmail);
 
       if (matchedTenant) {
         const isApproved =

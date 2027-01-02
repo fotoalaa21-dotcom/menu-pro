@@ -13,6 +13,7 @@ import { getAuth as getAdminAuth, Auth as AdminAuth } from "firebase-admin/auth"
 import { getFirestore as getAdminFirestore, Firestore as AdminFirestore } from "firebase-admin/firestore";
 import { buildVCardString, normalizeSocialProfileUrl } from "./src/utils/vcard";
 import { registerWebAuthnRoutes } from "./server/webauthnRoutes";
+import { registerSiteBuilderRoutes } from "./server/siteBuilderRoutes";
 import {
   toMarkdownBytes,
   formatFromBytes,
@@ -117,7 +118,13 @@ try {
 }
 
 const app = express();
+app.set("trust proxy", 1);
 const PORT = Number(process.env.PORT) || 3000;
+
+const ALLOWED_CORS_ORIGINS = new Set([
+  "https://menu.alaareklam.com",
+  "https://alaareklam.com",
+]);
 
 // Lightweight Cloud Run liveness & readiness probes (never expose secrets or instance metadata)
 app.get("/api/healthz", (_req, res) => {
@@ -133,9 +140,43 @@ app.disable("x-powered-by");
 app.use(attachRequestId);
 app.use(compression({ threshold: 1024 }));
 app.use((req, res, next) => {
+  const origin = typeof req.headers.origin === "string" ? req.headers.origin.trim() : "";
+  if (origin && ALLOWED_CORS_ORIGINS.has(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+    res.setHeader(
+      "Access-Control-Allow-Headers",
+      "Content-Type,Authorization,x-sync-api-key,x-secret-key,x-api-secret,Idempotency-Key"
+    );
+    if (req.method === "OPTIONS") {
+      return res.sendStatus(204);
+    }
+  }
+
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("X-DNS-Prefetch-Control", "off");
+  res.setHeader(
+    "Content-Security-Policy",
+    [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' https://apis.google.com https://maps.googleapis.com https://www.googletagmanager.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "img-src 'self' data: blob: https:",
+      "font-src 'self' data: https://fonts.gstatic.com",
+      "connect-src 'self' https: wss:",
+      "frame-src 'self' https://accounts.google.com https://*.firebaseapp.com https://*.google.com",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "frame-ancestors 'self'",
+    ].join("; ")
+  );
+  if (process.env.NODE_ENV === "production") {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+  }
   next();
 });
 
@@ -5888,13 +5929,66 @@ app.get("/api/main-site/currency-rates", async (req, res) => {
 
 // Optional Print Shop Order Forwarding Proxy (server-to-server using x-sync-api-key)
 app.post("/api/main-site/sync-order", async (req, res) => {
-  const { ownerUid } = req.body || {};
-  const authCheck = await authorizeSuperAdminOrOwnerRequest(
-    req,
-    typeof ownerUid === "string" ? ownerUid.trim() : null
-  );
-  if (!authCheck.ok) {
-    return res.status(authCheck.status).json({ success: false, error: authCheck.error });
+  const hasSecret = hasValidServerSecret(req);
+  let verifiedUser: VerifiedAuthUser | null = null;
+  let resolvedOwnerUid: string | null = null;
+
+  if (!hasSecret) {
+    verifiedUser = await verifyFirebaseBearerToken(req);
+    if (!verifiedUser) {
+      return res.status(401).json({
+        success: false,
+        error: "Unauthorized: Missing or invalid Firebase ID token.",
+      });
+    }
+    if (!verifiedUser.isSuperAdmin) {
+      const rawResourceId = String(
+        req.body?.tenantId ?? req.body?.restaurantId ?? ""
+      ).trim();
+      if (!rawResourceId || !isValidFirestoreDocId(rawResourceId)) {
+        return res.status(400).json({
+          success: false,
+          error: "معرّف المطعم أو المشترك (tenantId / restaurantId) مطلوب وصالح.",
+        });
+      }
+      if (!adminDb) {
+        return res.status(503).json({
+          success: false,
+          error: "خدمة التحقق من ملكية الحساب عبر قاعدة البيانات غير متاحة حالياً.",
+        });
+      }
+      try {
+        const tenantSnap = await adminDb.collection("tenants").doc(rawResourceId).get();
+        if (tenantSnap.exists) {
+          const data = tenantSnap.data();
+          if (typeof data?.ownerUid === "string" && data.ownerUid.trim()) {
+            resolvedOwnerUid = data.ownerUid.trim();
+          }
+        }
+        if (!resolvedOwnerUid) {
+          const restSnap = await adminDb.collection("restaurants").doc(rawResourceId).get();
+          if (restSnap.exists) {
+            const data = restSnap.data();
+            if (typeof data?.ownerUid === "string" && data.ownerUid.trim()) {
+              resolvedOwnerUid = data.ownerUid.trim();
+            }
+          }
+        }
+      } catch (err) {
+        logFirestoreFailure("get", `tenants/${rawResourceId}`, err, req);
+        return res.status(503).json({
+          success: false,
+          error: "تعذر التحقق من ملكية المطعم في قاعدة البيانات.",
+        });
+      }
+
+      if (!resolvedOwnerUid || !verifiedUser.emailVerified || verifiedUser.uid !== resolvedOwnerUid) {
+        return res.status(403).json({
+          success: false,
+          error: "Forbidden: Insufficient permissions for this resource.",
+        });
+      }
+    }
   }
 
   const syncApiKey = getEffectiveSyncApiKey();
@@ -5914,6 +6008,15 @@ app.post("/api/main-site/sync-order", async (req, res) => {
     return res.status(400).json({ success: false, error: "رابط مزامنة طلبات الطباعة غير صالح." });
   }
 
+  // Never forward a client-supplied ownerUid blindly
+  const safePayload: Record<string, any> = { ...(req.body && typeof req.body === "object" ? req.body : {}) };
+  delete safePayload.ownerUid;
+  if (resolvedOwnerUid) {
+    safePayload.ownerUid = resolvedOwnerUid;
+  } else if (verifiedUser?.uid) {
+    safePayload.ownerUid = verifiedUser.uid;
+  }
+
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
@@ -5924,7 +6027,7 @@ app.post("/api/main-site/sync-order", async (req, res) => {
         Accept: "application/json",
         "x-sync-api-key": syncApiKey,
       },
-      body: JSON.stringify(req.body || {}),
+      body: JSON.stringify(safePayload),
       signal: controller.signal,
     });
     clearTimeout(timeout);
@@ -6135,20 +6238,73 @@ app.post("/api/v1/saas/main-site-ping", async (req, res) => {
   }
 });
 
-// Background notification endpoint for newly registered restaurants/tenants (never blocks signup/payment)
-app.post("/api/subsites/events/tenant-registered", (req, res) => {
+// Background notification endpoint for newly registered restaurants/tenants (authenticated + verified against adminDb)
+app.post("/api/subsites/events/tenant-registered", async (req, res) => {
   if (!allowTenantEventRate(req)) {
     return res.status(429).json({ success: false, error: "Too many events." });
   }
+
+  const isServerSecretValid = hasValidServerSecret(req);
+  const authUser = isServerSecretValid ? null : await verifyFirebaseBearerToken(req);
+  if (!isServerSecretValid && !authUser) {
+    return res.status(401).json({
+      success: false,
+      error: "Unauthorized: Missing or invalid Firebase ID token.",
+    });
+  }
+
   const body = req.body || {};
   const cleanStr = (v: unknown, max: number) =>
     typeof v === "string" ? v.replace(/[\r\n\t]+/g, " ").trim().slice(0, max) : "";
 
-  const restaurantName = cleanStr(body.restaurantName || body.name, 120) || "مطعم جديد";
-  const email = cleanStr(body.email, 120);
-  const phone = cleanStr(body.phone, 40);
   const tenantId = cleanStr(String(body.tenantId ?? body.id ?? ""), 64);
-  const slug = cleanStr(body.slug, 80);
+  if (!tenantId || !isValidFirestoreDocId(tenantId)) {
+    return res.status(400).json({
+      success: false,
+      error: "معرّف المستأجر (tenantId) مطلوب وصالح.",
+    });
+  }
+
+  if (!adminDb) {
+    return res.status(503).json({
+      success: false,
+      error: "خدمة التحقق من المستأجر عبر قاعدة البيانات غير متاحة حالياً.",
+    });
+  }
+
+  let tenantData: Record<string, any> | null = null;
+  try {
+    const tenantSnap = await adminDb.collection("tenants").doc(tenantId).get();
+    if (!tenantSnap.exists) {
+      return res.status(404).json({
+        success: false,
+        error: "المستأجر غير موجود في قاعدة البيانات.",
+      });
+    }
+    tenantData = tenantSnap.data() || {};
+  } catch (err) {
+    logFirestoreFailure("get", `tenants/${tenantId}`, err, req);
+    return res.status(503).json({
+      success: false,
+      error: "تعذر التحقق من وجود المستأجر في قاعدة البيانات.",
+    });
+  }
+
+  // Non-admin callers may only emit this event for a tenant they own
+  if (!isServerSecretValid && authUser && !authUser.isSuperAdmin) {
+    const tenantOwnerUid = typeof tenantData.ownerUid === "string" ? tenantData.ownerUid.trim() : "";
+    if (!authUser.emailVerified || !tenantOwnerUid || authUser.uid !== tenantOwnerUid) {
+      return res.status(403).json({
+        success: false,
+        error: "Forbidden: Insufficient permissions for this tenant.",
+      });
+    }
+  }
+
+  const restaurantName = cleanStr(tenantData.name || body.restaurantName || body.name, 120) || "مطعم جديد";
+  const email = cleanStr(tenantData.email || body.email, 120);
+  const phone = cleanStr(tenantData.phone || body.phone, 40);
+  const slug = cleanStr(tenantData.slug || body.slug, 80);
 
   const contactPart = [email, phone].filter(Boolean).join(" / ") || "غير محدد";
   const idPart = tenantId || slug || "غير محدد";
@@ -6688,8 +6844,6 @@ const PROTECTED_RESOURCES = [
   "مجموعات المستخدمين الأساسية (users, test)",
 ];
 
-const SANDBOX_SERVICE_ACCOUNT = "ais-sandbox@ais-europe-west2-dee9b74476204.iam.gserviceaccount.com";
-
 function isFirestorePermissionDenied(err: any): boolean {
   const code = err?.code;
   const msg = String(err?.message || "").toLowerCase();
@@ -6697,7 +6851,7 @@ function isFirestorePermissionDenied(err: any): boolean {
 }
 
 function buildIamPermissionErrorMessage(): string {
-  return `السيرفر لا يملك صلاحية الوصول إلى قاعدة بيانات Firestore عبر Admin SDK (PERMISSION_DENIED). يرجى منح دور Cloud Datastore User (roles/datastore.user) لحساب الخدمة ${SANDBOX_SERVICE_ACCOUNT} داخل مشروع Firebase (${firebaseProjectId}) في Google Cloud IAM ثم إعادة المحاولة.`;
+  return `السيرفر لا يملك صلاحية الوصول إلى قاعدة بيانات Firestore عبر Admin SDK (PERMISSION_DENIED). يرجى منح دور Cloud Datastore User (roles/datastore.user) لحساب الخدمة الخاص بالخادم داخل مشروع Firebase (${firebaseProjectId}) في Google Cloud IAM ثم إعادة المحاولة.`;
 }
 
 async function requireStrictMasterToken(req: express.Request): Promise<{ ok: boolean; status: number; user?: VerifiedAuthUser; error?: string }> {
@@ -6998,6 +7152,17 @@ app.post("/api/v1/saas/reset-execute", async (req, res) => {
       error: err?.message || "حدث خطأ أثناء تنفيذ المسح على دفعات.",
     });
   }
+});
+
+registerSiteBuilderRoutes({
+  app,
+  getAdminDb: () => adminDb,
+  authorizeSuperAdminRequest,
+  isSafeExternalHttpsUrl,
+  getAi,
+  generateContentWithRetry,
+  stripSecretsForServerFirestore,
+  isValidFirestoreDocId,
 });
 
 async function startServer() {
